@@ -1,0 +1,16 @@
+name: Separator CI
+on:
+  push:
+    branches: [main]
+    paths: ['separator/**','.github/workflows/separator-ci.yml']
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check separator/app.mjs && node --check separator/worker.mjs && node --test separator/core.test.mjs
