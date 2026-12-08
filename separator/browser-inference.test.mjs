@@ -32,10 +32,11 @@ try{
  // Speech fixture produced locally by eSpeak; no external user media.
  const wav=execFileSync('espeak-ng',['-v','en-us','-s','125','--stdout','Hello world. This is a test of the karaoke system.'],{maxBuffer:2*1024*1024});
  await page.locator('#language').selectOption('english');
+ await page.locator('#model').selectOption('base');
  await page.locator('#media').setInputFiles({name:'test.wav',mimeType:'audio/wav',buffer:wav});
  await page.locator('#consent').check();
  await page.locator('#start').click();
- await page.waitForFunction(()=>{const s=document.querySelector('#status').textContent;return s.startsWith('変換完了')||s.includes('失敗')||s.includes('開始できません');},{},{timeout:8*60*1000});
+ await page.waitForFunction(()=>{const s=document.querySelector('#status').textContent;return s.startsWith('変換完了')||s.includes('失敗')||s.includes('開始できません');},{},{timeout:12*60*1000});
  const status=await page.locator('#status').textContent();
  assert.ok(status.startsWith('変換完了'),status);
  for(const name of ['accompaniment.mp3']){
@@ -50,8 +51,9 @@ try{
  assert.equal(lyric.timeUnit,'seconds');assert.deepEqual(lyric.lyrics,chart.lyrics);
  assert.ok(lyric.lyrics.length>0,'speech fixture yielded empty lyrics');
  assert.ok(lyric.lyrics.every(l=>l.text.trim()&&l.start>=0&&l.end>l.start&&l.end<=chart.duration+.002));
- assert.equal(await page.locator('#lyricsPreview .lyric-row').count(),lyric.lyrics.length);
- assert.ok((await page.locator('#lyricsPreview').textContent()).trim().length>0);
+ assert.equal(await page.locator('#lyricsPreview .edit-lyric').count(),lyric.lyrics.length);
+ assert.ok(await page.locator('#lyricsPreview textarea').first().inputValue());
+ assert.ok(lyric.lyrics.some(l=>l.words.length>0),'expected word timestamps');
  assert.equal(await page.locator('#outputs audio').count(),1);
  assert.ok(lyric.lyrics.some(l=>/hello|world|test|karaoke|system/i.test(l.text)),JSON.stringify(lyric.lyrics));
  console.log('Real browser speech recognition, nonempty timed lyrics, one audio output, versioned modules: PASS');

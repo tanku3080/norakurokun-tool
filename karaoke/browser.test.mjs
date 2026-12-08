@@ -40,8 +40,9 @@ try{
  await page.waitForFunction(()=>document.querySelector('#audio').currentTime>4.5,{},{timeout:10000});
  assert.equal(await page.locator('#currentLyric').textContent(),'次の歌詞');
  const later=parseInt(await page.locator('#score').textContent(),10);assert.ok(later<early,'expected mismatching pitch: '+later);
- const colors=await page.locator('#pitch').evaluate(c=>{const {data}=c.getContext('2d').getImageData(0,0,c.width,c.height);let red=false,yellow=false;for(let i=0;i<data.length;i+=4){if(data[i]===233&&data[i+1]===106&&data[i+2]===96)red=true;if(data[i]===246&&data[i+1]===217&&data[i+2]===78)yellow=true;}return{red,yellow};});
- assert.ok(colors.red&&colors.yellow,JSON.stringify(colors));
+ assert.equal(await page.locator('#note').textContent(),'A4');
+ const colors=await page.locator('#pitch').evaluate(c=>{const {data}=c.getContext('2d').getImageData(0,0,c.width,c.height);let red=false,yellow=false,cyan=false;for(let i=0;i<data.length;i+=4){if(data[i]===233&&data[i+1]===106&&data[i+2]===96)red=true;if(data[i]===246&&data[i+1]===217&&data[i+2]===78)yellow=true;if(data[i]===98&&data[i+1]===228&&data[i+2]===241)cyan=true;}return{red,yellow,cyan};});
+ assert.ok(colors.red&&colors.yellow&&colors.cyan,JSON.stringify(colors));
  await page.locator('#stop').click();
  await page.waitForFunction(()=>document.querySelector('#stop').disabled,{},{timeout:5000});
  assert.equal(await page.locator('#audio').evaluate(a=>a.paused),true);

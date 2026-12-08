@@ -1,4 +1,4 @@
-import {detectPitch,hzToMidi} from '../karaoke/core.mjs?v=20261208-3';
+import {detectPitch,hzToMidi} from '../karaoke/core.mjs?v=20261208-4';
 
 const round=x=>Math.round(x*1000)/1000;
 export function monoResample(stem,rate=16000) {
@@ -68,7 +68,7 @@ export function metadataFiles(duration,notes,lyrics,language){
   const json=x=>new Blob([JSON.stringify(x,null,2)],{type:'application/json'});
   return {
     lyrics:json({version:1,timeUnit:'seconds',language,lyrics}),
-    chart:json({version:1,timeUnit:'seconds',duration:round(duration),language,notes,lyrics}),
+    chart:json({version:1,timeUnit:'seconds',duration:round(duration),language,notes,lyrics,analysisVersion:4}),
     midi:new Blob([makeMidi(notes)],{type:'audio/midi'})
   };
 }
