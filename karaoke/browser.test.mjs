@@ -27,13 +27,17 @@ try{
  const page=await browser.newPage({permissions:['microphone']});page.on('pageerror',e=>console.error(e.message));
  await page.goto('http://127.0.0.1:'+server.address().port);
  const audio=wave(8,0);
- const chart=Buffer.from(JSON.stringify({version:1,timeUnit:'seconds',duration:8,notes:[{start:.3,end:3,midi:69},{start:3,end:7,midi:72}],lyrics:[{start:0,end:3,text:'テスト',words:[]},{start:3,end:7,text:'次の歌詞',words:[]}]}));
+ const chart=Buffer.from(JSON.stringify({version:1,timeUnit:'seconds',duration:8,notes:[{start:.3,end:1,midi:69},{start:1,end:1.14,midi:70},{start:1.14,end:3,midi:69},{start:3,end:7,midi:72}],lyrics:[{start:0,end:3,text:'テスト',words:[]},{start:3,end:7,text:'次の歌詞',words:[]}]}));
  const head=Buffer.from(JSON.stringify({version:1,title:'CI test',audioName:'accompaniment.wav',audioLength:audio.length,chartLength:chart.length}));
  const prefix=Buffer.alloc(8);prefix.write('NRK1');prefix.writeUInt32BE(head.length,4);
  await page.locator('#bundle').setInputFiles({name:'karaoke.nrk',mimeType:'application/octet-stream',buffer:Buffer.concat([prefix,head,chart,audio])});
  await page.waitForFunction(()=>!document.querySelector('#start').disabled,{},{timeout:15000});
  assert.equal(await page.locator('#songTitle').textContent(),'CI test');
+ assert.match(await page.locator('#assistInfo').textContent(),/4本 → 2本/);
+ await page.locator('#difficulty').selectOption('original');assert.match(await page.locator('#assistInfo').textContent(),/4本 → 4本/);
+ await page.locator('#difficulty').selectOption('easy');
  await page.locator('#start').click();
+ assert.equal(await page.locator('#difficulty').isDisabled(),true);
  await page.waitForFunction(()=>document.querySelector('#audio').currentTime>1.5,{},{timeout:15000});
  assert.equal(await page.locator('#currentLyric').textContent(),'テスト');
  const early=parseInt(await page.locator('#score').textContent(),10);assert.ok(early>65,'expected matching pitch: '+early);

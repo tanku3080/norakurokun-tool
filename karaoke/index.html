@@ -1,13 +1,13 @@
 <!doctype html>
-<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ノラクロくん | カラオケ</title><link rel="stylesheet" href="style.css?v=20261208-41"></head>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ノラクロくん | カラオケ</title><link rel="stylesheet" href="style.css?v=20261209-5"></head>
 <body><main>
-<header><div><p class="eyebrow">NORAKURO KARAOKE / v4</p><h1>カラオケ</h1></div><span id="status" role="status">ファイル未選択</span></header>
+<header><div><p class="eyebrow">NORAKURO KARAOKE / v5</p><h1>カラオケ</h1></div><span id="status" role="status">ファイル未選択</span></header>
 <section class="setup" aria-label="ファイル設定">
 <label style="grid-column:1/-1">カラオケパック（Discordの /karaoke start で取得）<input id="bundle" type="file" accept=".nrk,application/octet-stream"></label>
 <p id="songTitle" class="hint">パックまたは下の2ファイルを選択。</p>
 <label>伴奏音源（MP3 / MP4 など）<input id="media" type="file" accept="audio/*,video/mp4,.mp3,.mp4,.m4a,.wav,.ogg,.flac"></label>
 <label>音程データ（chart.json）<input id="chart" type="file" accept=".json,application/json"></label>
-<div class="buttons"><button id="start" disabled>マイクを許可して開始</button><button id="stop" disabled>停止・マイク切断</button></div>
+<label>歌唱難易度<select id="difficulty"><option value="easy" selected>やさしい（音程バー簡略化）</option><option value="normal">標準（軽い補正）</option><option value="original">原音程（補正なし）</option></select><span id="assistInfo" class="hint">判定 ±100セント</span></label><div class="buttons"><button id="start" disabled>マイクを許可して開始</button><button id="stop" disabled>停止・マイク切断</button></div>
 <p class="hint">音源・マイク音声はこのブラウザ内のみで処理する。録音・外部送信なし。ヘッドホン推奨。</p>
 <audio id="audio" controls preload="metadata"></audio>
 </section>
@@ -18,5 +18,5 @@
 <div class="lyrics"><p id="currentLyric">歌詞</p><p id="nextLyric"></p></div>
 <div class="stats"><div><small>音程一致率（判定済み区間）</small><strong id="score">--%</strong></div><div><small>あなたの音階 / 正解音階</small><strong id="note">--</strong> / <strong id="targetNote">--</strong><div id="pitchHint">歌唱待ち</div></div><div><small>声量</small><meter id="level" min="0" max="1" value="0"></meter></div></div>
 </section>
-<section class="options"><label class="octave"><input id="octave" type="checkbox" checked> オクターブ違いを許容する（歌いやすい高さで歌う）</label><label>マイク遅延補正（ms） <input id="delay" type="number" min="-500" max="1000" step="10" value="80"></label><p class="hint">判定は±50セント。オクターブ許容時は正解に近いオクターブへ歌唱軌跡を表示する。シーク時は採点をリセット。音程・歌詞データは自動推定であり、正確性を保証しない。</p></section>
-</main><script type="module" src="app-v4.mjs?v=20261208-41"></script></body></html>
+<section class="options"><label class="octave"><input id="octave" type="checkbox" checked> オクターブ違いを許容する（歌いやすい高さで歌う）</label><label>マイク遅延補正（ms） <input id="delay" type="number" min="-500" max="1000" step="10" value="80"></label><p class="hint">判定幅はやさしい±100、標準±75、原音程±50セント。短い入力欠落は補正モードでのみ採点対象外（連続する無音は不一致）。音程バーは再生時のみ簡略化し、元ファイルは変更しない。オクターブ許容時は正解に近いオクターブへ歌唱軌跡を表示する。シーク時は採点をリセット。音程・歌詞データは自動推定であり、正確性を保証しない。</p></section>
+</main><script type="module" src="app-v5.mjs?v=20261208-41"></script></body></html>
