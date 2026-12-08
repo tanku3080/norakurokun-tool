@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ノラクロくん | カラオケ</title><link rel="stylesheet" href="style.css"></head>
+<body><main>
+<header><div><p class="eyebrow">NORAKURO KARAOKE / DEV</p><h1>音程チェック</h1></div><span id="status" role="status">ファイル未選択</span></header>
+<section class="setup" aria-label="ファイル設定">
+<label style="grid-column:1/-1">カラオケパック（Discordの /karaoke start で取得）<input id="bundle" type="file" accept=".nrk,application/octet-stream"></label>
+<p id="songTitle" class="hint">パックまたは下の2ファイルを選択。</p>
+<label>伴奏音源（MP3 / MP4 など）<input id="media" type="file" accept="audio/*,video/mp4,.mp3,.mp4,.m4a,.wav,.ogg,.flac"></label>
+<label>音程データ（chart.json）<input id="chart" type="file" accept=".json,application/json"></label>
+<div class="buttons"><button id="start" disabled>マイクを許可して開始</button><button id="stop" disabled>停止・マイク切断</button></div>
+<p class="hint">音源・マイク音声はこのブラウザ内のみで処理する。録音・外部送信なし。ヘッドホン推奨。</p>
+<audio id="audio" controls preload="metadata"></audio>
+</section>
+<section class="screen" aria-label="歌唱音程グラフ">
+<div class="topline"><div id="sections" aria-label="演奏区間"></div><span id="clock">00:00 / 00:00</span></div>
+<canvas id="pitch" aria-label="音程バー。黄色は一致、赤は不一致、灰色は未判定。"></canvas>
+<div class="legend"><span><i class="match"></i>一致</span><span><i class="miss"></i>不一致 / 無音</span><span><i class="future"></i>未判定</span><span><i class="cursor"></i>現在位置</span></div>
+<div class="lyrics"><p id="currentLyric">歌詞</p><p id="nextLyric"></p></div>
+<div class="stats"><div><small>音程一致率（判定済み区間）</small><strong id="score">--%</strong></div><div><small>現在の音階</small><strong id="note">--</strong></div><div><small>声量</small><meter id="level" min="0" max="1" value="0"></meter></div></div>
+</section>
+<section class="options"><label>マイク遅延補正（ms） <input id="delay" type="number" min="-500" max="1000" step="10" value="80"></label><p class="hint">判定は±50セント。シーク時は採点をリセット。音程・歌詞データは自動推定であり、正確性を保証しない。</p></section>
+</main><script type="module" src="app.mjs"></script></body></html>

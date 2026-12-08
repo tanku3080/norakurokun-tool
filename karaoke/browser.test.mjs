@@ -1,0 +1,49 @@
+import assert from 'node:assert/strict';
+import {createServer} from 'node:http';
+import {readFile,writeFile,mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {fileURLToPath} from 'node:url';
+import path from 'node:path';
+import {chromium} from 'playwright';
+const dir=path.dirname(fileURLToPath(import.meta.url));
+const root=await mkdtemp(path.join(tmpdir(),'norakuro-mic-'));
+function wave(seconds,amplitude=.2,hz=440){
+ const rate=48000,n=rate*seconds,b=Buffer.alloc(44+n*2);
+ b.write('RIFF');b.writeUInt32LE(b.length-8,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);b.writeUInt32LE(rate,24);b.writeUInt32LE(rate*2,28);b.writeUInt16LE(2,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(n*2,40);
+ for(let i=0;i<n;i++)b.writeInt16LE(Math.round(amplitude*32767*Math.sin(2*Math.PI*hz*i/rate)),44+2*i);
+ return b;
+}
+const server=createServer(async(req,res)=>{
+ try{const name=new URL(req.url,'http://localhost').pathname.slice(1)||'index.html';if(!/^[a-zA-Z0-9._-]+$/.test(name))throw Error();
+ const types={'.html':'text/html','.mjs':'text/javascript','.css':'text/css'};
+ res.writeHead(200,{'Content-Type':types[path.extname(name)]||'application/octet-stream'});res.end(await readFile(path.join(dir,name)));
+ }catch{res.writeHead(404);res.end();}
+});
+await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+let browser;
+try{
+ const mic=path.join(root,'mic.wav');await writeFile(mic,wave(10));
+ browser=await chromium.launch({headless:true,args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--use-file-for-fake-audio-capture='+mic]});
+ const page=await browser.newPage({permissions:['microphone']});page.on('pageerror',e=>console.error(e.message));
+ await page.goto('http://127.0.0.1:'+server.address().port);
+ const audio=wave(8,0);
+ const chart=Buffer.from(JSON.stringify({version:1,timeUnit:'seconds',duration:8,notes:[{start:.3,end:3,midi:69},{start:3,end:7,midi:72}],lyrics:[{start:0,end:3,text:'テスト',words:[]},{start:3,end:7,text:'次の歌詞',words:[]}]}));
+ const head=Buffer.from(JSON.stringify({version:1,title:'CI test',audioName:'accompaniment.wav',audioLength:audio.length,chartLength:chart.length}));
+ const prefix=Buffer.alloc(8);prefix.write('NRK1');prefix.writeUInt32BE(head.length,4);
+ await page.locator('#bundle').setInputFiles({name:'karaoke.nrk',mimeType:'application/octet-stream',buffer:Buffer.concat([prefix,head,chart,audio])});
+ await page.waitForFunction(()=>!document.querySelector('#start').disabled,{},{timeout:15000});
+ assert.equal(await page.locator('#songTitle').textContent(),'CI test');
+ await page.locator('#start').click();
+ await page.waitForFunction(()=>document.querySelector('#audio').currentTime>1.5,{},{timeout:15000});
+ assert.equal(await page.locator('#currentLyric').textContent(),'テスト');
+ const early=parseInt(await page.locator('#score').textContent(),10);assert.ok(early>65,'expected matching pitch: '+early);
+ await page.waitForFunction(()=>document.querySelector('#audio').currentTime>4.5,{},{timeout:10000});
+ assert.equal(await page.locator('#currentLyric').textContent(),'次の歌詞');
+ const later=parseInt(await page.locator('#score').textContent(),10);assert.ok(later<early,'expected mismatching pitch: '+later);
+ const colors=await page.locator('#pitch').evaluate(c=>{const {data}=c.getContext('2d').getImageData(0,0,c.width,c.height);let red=false,yellow=false;for(let i=0;i<data.length;i+=4){if(data[i]===233&&data[i+1]===106&&data[i+2]===96)red=true;if(data[i]===246&&data[i+1]===217&&data[i+2]===78)yellow=true;}return{red,yellow};});
+ assert.ok(colors.red&&colors.yellow,JSON.stringify(colors));
+ await page.locator('#stop').click();
+ await page.waitForFunction(()=>document.querySelector('#stop').disabled,{},{timeout:5000});
+ assert.equal(await page.locator('#audio').evaluate(a=>a.paused),true);
+ console.log('Karaoke bundle, audio clock, lyric sync, microphone pitch, match/miss colors: PASS');
+}finally{await browser?.close();await new Promise(resolve=>server.close(resolve));await rm(root,{recursive:true,force:true});}
