@@ -1,10 +1,11 @@
-// No user media: synthesize a short tone, run the deployed client path, check real MP3 output.
+// No user media: use synthetic speech, require non-empty timestamped lyrics.
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 import {chromium} from 'playwright';
+import {execFileSync} from 'node:child_process';
 
 const dir=path.dirname(fileURLToPath(import.meta.url));
 const server=createServer(async(req,res)=>{
@@ -25,14 +26,12 @@ try{
  page.on('console',m=>console.log('browser:',m.type(),m.text()));
  page.on('pageerror',e=>console.error('browser error:',e.message));
  page.on('requestfailed',r=>console.error('request failed:',r.url(),r.failure()?.errorText));
+ // Ensure the new HTML does not request old worker or entry module URLs.
+ await page.route(/\/separator\/(app|worker|transcribe)\.mjs(?:\?|$)/,route=>route.abort());
  await page.goto('http://127.0.0.1:'+server.address().port+'/separator/index.html');
- // PCM 16-bit mono WAV, 1 second.
- const rate=16000,n=rate,wav=Buffer.alloc(44+n*2);
- wav.write('RIFF',0);wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);
- wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);
- wav.writeUInt32LE(rate,24);wav.writeUInt32LE(rate*2,28);wav.writeUInt16LE(2,32);
- wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(n*2,40);
- for(let i=0;i<n;i++)wav.writeInt16LE(Math.round(5000*Math.sin(2*Math.PI*440*i/rate)),44+2*i);
+ // Speech fixture produced locally by eSpeak; no external user media.
+ const wav=execFileSync('espeak-ng',['-v','en-us','-s','125','--stdout','Hello world. This is a test of the karaoke system.'],{maxBuffer:2*1024*1024});
+ await page.locator('#language').selectOption('english');
  await page.locator('#media').setInputFiles({name:'test.wav',mimeType:'audio/wav',buffer:wav});
  await page.locator('#consent').check();
  await page.locator('#start').click();
@@ -49,5 +48,11 @@ try{
  const lyric=await page.locator('a[download="lyrics.json"]').evaluate(async a=>await (await fetch(a.href)).json());
  const chart=await page.locator('a[download="chart.json"]').evaluate(async a=>await (await fetch(a.href)).json());
  assert.equal(lyric.timeUnit,'seconds');assert.deepEqual(lyric.lyrics,chart.lyrics);
- console.log('Real browser AI separation + ASR + karaoke files: PASS');
+ assert.ok(lyric.lyrics.length>0,'speech fixture yielded empty lyrics');
+ assert.ok(lyric.lyrics.every(l=>l.text.trim()&&l.start>=0&&l.end>l.start&&l.end<=chart.duration+.002));
+ assert.equal(await page.locator('#lyricsPreview .lyric-row').count(),lyric.lyrics.length);
+ assert.ok((await page.locator('#lyricsPreview').textContent()).trim().length>0);
+ assert.equal(await page.locator('#outputs audio').count(),1);
+ assert.ok(lyric.lyrics.some(l=>/hello|world|test|karaoke|system/i.test(l.text)),JSON.stringify(lyric.lyrics));
+ console.log('Real browser speech recognition, nonempty timed lyrics, one audio output, versioned modules: PASS');
 }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}

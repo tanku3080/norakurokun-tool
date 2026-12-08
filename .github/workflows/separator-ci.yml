@@ -13,7 +13,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --check separator/app.mjs && node --check separator/worker.mjs && node --check separator/transcribe.mjs && node --test separator/core.test.mjs separator/metadata.test.mjs
+      - run: node --check separator/app-v3.mjs && node --check separator/worker-v3.mjs && node --check separator/transcribe-v3.mjs && node --test separator/core.test.mjs separator/metadata.test.mjs
   browser-inference:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -24,4 +24,5 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --no-package-lock playwright@1.51.1
       - run: npx playwright install --with-deps chromium
+      - run: sudo apt-get update && sudo apt-get install -y espeak-ng
       - run: node separator/browser-inference.test.mjs

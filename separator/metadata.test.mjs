@@ -16,3 +16,8 @@ test('monophonic pitch estimates A4 and rejects silence',()=>{
  const notes=estimateNotes(input);assert.ok(notes.some(n=>n.midi===69&&n.end-n.start>.5),JSON.stringify(notes));
  assert.deepEqual(estimateNotes(new Float32Array(16000)),[]);
 });
+
+test('open Whisper end timestamp uses audio end or next known timestamp, marked estimated',()=>{
+ const lyrics=makeLyrics([{timestamp:[.2,null],text:'first'},{timestamp:[1.1,null],text:'last'}],2);
+ assert.deepEqual(lyrics,[{start:.2,end:1.1,text:'first',words:[],endEstimated:true},{start:1.1,end:2,text:'last',words:[],endEstimated:true}]);
+});

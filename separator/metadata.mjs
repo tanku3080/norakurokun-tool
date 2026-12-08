@@ -1,4 +1,4 @@
-import {detectPitch,hzToMidi} from '../karaoke/core.mjs';
+import {detectPitch,hzToMidi} from '../karaoke/core.mjs?v=20261208-3';
 
 const round=x=>Math.round(x*1000)/1000;
 export function monoResample(stem,rate=16000) {
@@ -14,12 +14,18 @@ export function monoResample(stem,rate=16000) {
 }
 export function makeLyrics(chunks,duration){
   const result=[];
-  for(const chunk of chunks||[]){
+  const source=Array.isArray(chunks)?chunks:[];
+  for(let i=0;i<source.length;i++){
+    const chunk=source[i];
     const [a,b]=chunk.timestamp||[];
-    if(!Number.isFinite(a)||!Number.isFinite(b)||typeof chunk.text!=='string')continue;
-    const start=round(Math.max(0,Math.min(duration,a))),end=round(Math.max(0,Math.min(duration,b)));
+    if(!Number.isFinite(a)||typeof chunk.text!=='string')continue;
+    // Whisper may leave the final end time open. Bound it by the next known start or the audio end.
+    const next=source.slice(i+1).find(c=>Number.isFinite(c.timestamp?.[0])&&c.timestamp[0]>a);
+    const endEstimate=!Number.isFinite(b);
+    const boundedEnd=endEstimate?(next?.timestamp[0]??duration):b;
+    const start=round(Math.max(0,Math.min(duration,a))),end=round(Math.max(0,Math.min(duration,boundedEnd)));
     const text=chunk.text.trim();
-    if(text&&end>start)result.push({start,end,text,words:[]});
+    if(text&&end>start)result.push({start,end,text,words:[],...(endEstimate?{endEstimated:true}:{})});
   }
   return result.sort((a,b)=>a.start-b.start);
 }
