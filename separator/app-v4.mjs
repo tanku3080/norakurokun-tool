@@ -1,8 +1,8 @@
 import {SAMPLE_RATE,MAX_SECONDS,MAX_BYTES} from './core.mjs?v=20261208-4';
 import {metadataFiles} from './metadata.mjs?v=20261208-4';
-import {bindEditor} from './editor-v4.mjs';
+import {bindEditor} from './editor-v4.mjs?v=20261208-41';
 const $=id=>document.getElementById(id);
-let worker=null,busy=false,generation=0,urls=[];
+let worker=null,busy=false,generation=0,urls=[],sourceUrl=null;
 function update(){ $('start').disabled=busy||!$('media').files.length||!$('consent').checked;$('cancel').disabled=!busy;$('media').disabled=busy;$('consent').disabled=busy;$('language').disabled=busy;$('model').disabled=busy; }
 function status(text,progress){$('status').textContent=text;$('progress').value=Number.isFinite(progress)?Math.max(0,Math.min(1,progress)):0;}
 function clearOutputs(){urls.forEach(url=>URL.revokeObjectURL(url));urls=[];$('outputs').replaceChildren();}
@@ -20,7 +20,7 @@ $('media').onchange=update;$('consent').onchange=update;$('cancel').onclick=()=>
 $('start').onclick=async()=>{
  if(busy||!$('consent').checked)return;
  const file=$('media').files[0];if(!file||file.size>MAX_BYTES){status('80 MiB以下の音源を指定してください',0);return;}
- busy=true;const id=++generation;clearOutputs();$('editorControls').hidden=true;$('lyricsPreview').replaceChildren();$('lyricsState').textContent='伴奏分離・歌詞抽出を処理中です。';update();status('音源を読み込み中…',0);
+ busy=true;const id=++generation;clearOutputs();$('referenceAudio').pause();$('referenceAudio').removeAttribute('src');if(sourceUrl)URL.revokeObjectURL(sourceUrl);sourceUrl=URL.createObjectURL(file);$('editorControls').hidden=true;$('lyricsPreview').replaceChildren();$('lyricsState').textContent='伴奏分離・歌詞抽出を処理中です。';update();status('音源を読み込み中…',0);
  try{
    // OfflineAudioContext decodes and resamples to the model's required 44.1kHz.
    const ctx=new OfflineAudioContext(2,1,SAMPLE_RATE);
@@ -50,7 +50,7 @@ $('start').onclick=async()=>{
           output('歌唱メロディー','melody.mid',meta.midi);
           output('カラオケ画面用データ','chart.json',meta.chart);
           showLyrics(message.lyrics);
-          bindEditor({duration,notes,language,lyrics:message.lyrics,output,clearMetadata:()=>{for(const row of $('outputs').querySelectorAll('.result:not([data-name="accompaniment.mp3"])')){URL.revokeObjectURL(row.querySelector('a').href);row.remove();}}});
+          bindEditor({duration,notes,language,lyrics:message.lyrics,output,sourceUrl,clearMetadata:()=>{for(const row of $('outputs').querySelectorAll('.result:not([data-name="accompaniment.mp3"])')){URL.revokeObjectURL(row.querySelector('a').href);row.remove();}}});
           worker.terminate();worker=null;busy=false;
           status(message.lyrics.length&&notes.length?'変換完了':'変換完了（歌詞または音程が未検出）',1);update();
         }else stop('歌詞認識の応答形式が不正です。ページを更新してください。');
@@ -62,4 +62,4 @@ $('start').onclick=async()=>{
    worker.postMessage({left,right},[left.buffer,right.buffer]);
  }catch(e){if(id===generation)stop('読み込み失敗: '+e.message);}
 };
-window.addEventListener('pagehide',()=>{worker?.terminate();clearOutputs();});status('待機中（v4）',0);update();
+window.addEventListener('pagehide',()=>{worker?.terminate();clearOutputs();if(sourceUrl)URL.revokeObjectURL(sourceUrl);});status('待機中（v4）',0);update();

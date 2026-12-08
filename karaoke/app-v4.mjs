@@ -1,20 +1,21 @@
 import { STEP,COLORS,hzToMidi,midiName,validateChart,targetAt,scorePitch,detectPitch,sectionAt,timeLabel } from './core.mjs?v=20261208-4';
 import {readKaraokeBundle} from './bundle.mjs?v=20261208-4';
-import {viewRange,sectionState,alignOctave,lyricRows,cleanChartWarning,phrases,clamp} from './presentation.mjs';
+import {viewRange,sectionState,alignOctave,lyricRows,cleanChartWarning,phrases,clamp} from './presentation.mjs?v=20261208-41';
 const $=id=>document.getElementById(id);
 const audio=$('audio'), canvas=$('pitch'), ctx=canvas.getContext('2d');
 let chart=null, objectUrl=null, stream=null, ac=null, analyser=null, samples=null, running=false, starting=false;
 let marks=new Map(), lastBin=-1, pitch=null, rms=0, lastSection=-1, lastLyric='', range=[48,72];
 let matched=0, judged=0, session=0, loadId=0;
-let trail=[],lastVoice=null;
+let trail=[],lastVoice=null,rangeSection=-2;
 const status=text=>$('status').textContent=text;
 function updateButtons(){
   $('start').disabled=starting||running||!chart||!objectUrl||!Number.isFinite(audio.duration)||
     Math.abs(audio.duration-chart.duration)>1.5||!chart.notes.length;
   $('stop').disabled=!running&&!starting;
 }
-function resetScore(){marks.clear();trail=[];lastVoice=null;matched=0;judged=0;lastBin=-1;pitch=null;rms=0;$('score').textContent='--%';}
+function resetScore(){marks.clear();trail=[];lastVoice=null;rangeSection=-2;matched=0;judged=0;lastBin=-1;pitch=null;rms=0;$('score').textContent='--%';}
 function refreshRange(){
+  rangeSection=-2;
   if(!chart?.notes.length){range=[48,72];return;}
   const values=chart.notes.map(n=>n.midi);const low=Math.min(...values),high=Math.max(...values);
   const mid=(low+high)/2, half=Math.max(7,(high-low)/2+2);
@@ -127,7 +128,7 @@ function draw(){
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#233a50';ctx.fillRect(0,0,w,h);
   const t=audio.currentTime||0,duration=chart?.duration||0;
   const left=42, right=w-12, top=18,bottom=h-18, span=8,head=left+(right-left)*.26;
-  if(chart)range=viewRange(chart.notes,t,span);
+  if(chart){const sections=phrases(chart.notes,chart.lyrics,duration),section=sections.findIndex(s=>s.end>t);if(section!==rangeSection){range=viewRange(chart.notes,section>=0?sections[section].start:t,span);rangeSection=section;}}
   const scale=(right-left)/span;
   const x=s=>head+(s-t)*scale;
   const y=n=>bottom-(n-range[0])/(range[1]-range[0])*(bottom-top);
