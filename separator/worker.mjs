@@ -1,4 +1,5 @@
 import {sumAccompaniment,encodeMp3} from './core.mjs';
+import {monoResample,estimateNotes} from './metadata.mjs';
 const BASE='https://cdn.jsdelivr.net/npm/';
 const MODEL='https://huggingface.co/timcsy/demucs-web-onnx/resolve/main/htdemucs_embedded.onnx';
 const report=(text,progress)=>self.postMessage({type:'progress',text,progress});
@@ -16,17 +17,19 @@ self.onmessage=async({data})=>{
   const processor=new demucs.DemucsProcessor({
     ort,sessionOptions:{executionProviders:gpu?['webgpu','wasm']:['wasm'],enableCpuMemArena:false,enableMemPattern:false},
     onDownloadProgress:(loaded,total)=>report('AIモデル取得中 '+Math.round(loaded/1024/1024)+' MiB',.02+.28*(total?Math.min(1,loaded/total):0)),
-    onProgress:({progress,currentSegment,totalSegments})=>report('音源を分離中 '+currentSegment+'/'+totalSegments,.35+.55*Math.min(1,Math.max(0,progress))),
+    onProgress:({progress,currentSegment,totalSegments})=>report('音源を分離中 '+currentSegment+'/'+totalSegments,.35+.30*Math.min(1,Math.max(0,progress))),
     onLog:()=>{}
   });
   report('AIモデルを読み込み中…',.02);
   await processor.loadModel(MODEL);
   report('音源を分離中…',.35);
   const result=await processor.separate(data.left,data.right);
-  report('MP3を生成中…',.92);
-  const vocals=encodeMp3(result.vocals,lame.Mp3Encoder);
+  report('伴奏MP3を生成中…',.67);
+  const mono=monoResample(result.vocals);
   const accompaniment=encodeMp3(sumAccompaniment(result),lame.Mp3Encoder);
   await processor.session?.release?.();
-  self.postMessage({type:'result',vocals,accompaniment});
+  report('歌唱メロディーを抽出中…',.70);
+  const notes=estimateNotes(mono,16000,p=>report('歌唱メロディーを抽出中…',.70+.07*p));
+  self.postMessage({type:'separated',mono,notes,accompaniment,duration:data.left.length/44100},[mono.buffer]);
  }catch(error){self.postMessage({type:'error',message:error instanceof Error?error.message:String(error)});}
 };

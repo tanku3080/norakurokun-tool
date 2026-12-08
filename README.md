@@ -12,3 +12,5 @@ GitHub Pages: Deploy from a branch / gh-pages / (root)。文書更新時は main
 https://tanku3080.github.io/norakurokun-tool/separator/
 
 ブラウザ内のDemucs ONNX処理、MP3出力。モデルと独立モジュールは外部CDNから読み込む。音源は送信しない。PC Chrome/Edgeでの実モデル推論はリリース前に確認すること。
+
+カラオケ素材生成: Demucsで分離したボーカルは中間データ。Whisper tinyで歌詞のフレーズ開始・終了時刻を推定し、YINで音程を推定する。出力は accompaniment.mp3 / lyrics.json / melody.mid / chart.json。単語タイミングは未生成、歌詞精度は要確認。
