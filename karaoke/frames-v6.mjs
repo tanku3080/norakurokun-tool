@@ -30,7 +30,7 @@ export function smoothReference(raw){
  const out=fixed.map((p,i)=>{
   if(!finite(p))return null;
   const around=[p];for(const dir of [-1,1])for(let j=1;j<=4;j++){const x=fixed[i+j*dir];if(!finite(x))break;around.push(x);}
-  return Math.round(median(around)*100); // cent resolution, not integer MIDI notes
+  return Math.round(median(around)*4)*25; // quarter-semitone resolution, not integer MIDI notes
  });
  // Remove isolated voiced blips (<60 ms); do not fabricate pitch in gaps.
  for(let i=0;i<out.length;){if(out[i]===null){i++;continue;}let j=i+1;while(j<out.length&&out[j]!==null)j++;if(j-i<6)out.fill(null,i,j);i=j;}
@@ -60,10 +60,28 @@ export function getReference(chart){
  if(!r||r.hopMs!==10||r.window!==WINDOW||r.sampleRate!==RATE||!['vocal-frames','edited-notes','legacy-notes'].includes(r.origin)||!Array.isArray(r.cents)||Math.abs(r.cents.length-Math.ceil(chart.duration/STEP))>1||r.cents.length>60020||r.cents.some(x=>x!==null&&(!Number.isInteger(x)||x<0||x>12700)))throw Error('フレーム音程データが不正です');
  return r;
 }
-export function displayNotes(reference,duration){
- const p=reference.cents.map(x=>x===null?null:Math.round(x/100)),notes=[];
- for(let i=0;i<p.length;){let j=i+1;while(j<p.length&&p[j]===p[i])j++;if(p[i]!==null&&j-i>=10&&i*STEP<duration)notes.push({start:i*STEP,end:Math.min(duration,j*STEP),midi:p[i]});i=j;}
- return notes;
+export function displayNotes(reference,duration,tolerance=.5){
+ // Every voiced frame remains represented by a bar. Short ornaments can merge
+ // only if every represented frame stays inside the same scoring tolerance.
+ const cents=reference.cents,rows=[];
+ for(let i=0;i<cents.length;){if(cents[i]===null){i++;continue;}const midi=Math.round(cents[i]/100);let j=i+1,lo=cents[i],hi=cents[i];
+  while(j<cents.length&&cents[j]!==null&&Math.round(cents[j]/100)===midi){lo=Math.min(lo,cents[j]);hi=Math.max(hi,cents[j]);j++;}
+  rows.push({a:i,b:j,midi,lo,hi});i=j;
+ }
+ const within=(r,m)=>Math.max(Math.abs(r.lo-m*100),Math.abs(r.hi-m*100))<=tolerance*100+1e-6;
+ const joined=[];
+ for(const row of rows){
+  const last=joined.at(-1);
+  if(last&&row.a-last.b<=4){
+   // Never flatten two sustained distinct pitches. Long rests are untouched.
+   const anchor=last.b-last.a>=row.b-row.a?last.midi:row.midi;
+   if((last.midi===row.midi||Math.min(last.b-last.a,row.b-row.a)<18)&&within(last,anchor)&&within(row,anchor)){
+    last.b=row.b;last.midi=anchor;last.lo=Math.min(last.lo,row.lo);last.hi=Math.max(last.hi,row.hi);continue;
+   }
+  }
+  joined.push({...row});
+ }
+ return joined.filter(n=>n.a*STEP<duration).map(n=>({start:n.a*STEP,end:Math.min(duration,n.b*STEP),midi:n.midi}));
 }
 export function phraseRanges(ref){
  // Split at real rests >= 500 ms, cap each independent alignment at 8 seconds.

@@ -1,7 +1,7 @@
 import {sumAccompaniment,encodeMp3} from './core.mjs?v=20261208-4';
 import {monoResample} from './metadata.mjs?v=20261208-4';
 import {estimateMelody} from './analysis-v4.mjs';
-import {extractReference,displayNotes} from '../karaoke/frames-v6.mjs';
+import {extractReference,displayNotes} from '../karaoke/frames-v6.mjs?v=20261209-61';
 const BASE='https://cdn.jsdelivr.net/npm/';
 const MODEL='https://huggingface.co/timcsy/demucs-web-onnx/resolve/main/htdemucs_embedded.onnx';
 const report=(text,progress)=>self.postMessage({type:'progress',text,progress});

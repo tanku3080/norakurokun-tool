@@ -28,7 +28,7 @@ $('start').onclick=async()=>{
    if(id!==generation)return;
    if(!Number.isFinite(buffer.duration)||buffer.duration<=0||buffer.duration>MAX_SECONDS)throw Error('音源は10分以下にしてください');
    const left=new Float32Array(buffer.getChannelData(0)),right=new Float32Array(buffer.getChannelData(Math.min(1,buffer.numberOfChannels-1)));
-   worker=new Worker('./worker-v6.mjs',{type:'module'});
+   worker=new Worker('./worker-v6.mjs?v=20261209-61',{type:'module'});
    worker.onmessage=({data})=>{if(id!==generation)return;
     if(data.type==='progress')status(data.text,data.progress);
     else if(data.type==='error')stop('分離失敗: '+data.message);

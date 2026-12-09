@@ -33,7 +33,7 @@ try{
  await page.locator('#bundle').setInputFiles({name:'karaoke.nrk',mimeType:'application/octet-stream',buffer:Buffer.concat([prefix,head,chart,audio])});
  await page.waitForFunction(()=>!document.querySelector('#start').disabled,{},{timeout:15000});
  assert.equal(await page.locator('#songTitle').textContent(),'CI test');
- assert.match(await page.locator('#assistInfo').textContent(),/旧素材/);
+ assert.match(await page.locator('#assistInfo').textContent(),/旧素材.*表示 2本/);
  await page.locator('#difficulty').selectOption('original');assert.match(await page.locator('#assistInfo').textContent(),/表示 4本/);
  await page.locator('#difficulty').selectOption('easy');
  await page.locator('#start').click();

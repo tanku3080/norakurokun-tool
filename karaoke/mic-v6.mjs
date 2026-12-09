@@ -1,4 +1,4 @@
-import {createDetector,WINDOW,HOP,RATE} from './frames-v6.mjs';
+import {createDetector,WINDOW,HOP,RATE} from './frames-v6.mjs?v=20261209-61';
 class PitchCapture extends AudioWorkletProcessor{
  constructor(){super();this.ring=new Float32Array(WINDOW);this.frame=new Float32Array(WINDOW);this.pos=0;this.count=0;this.detect=createDetector();}
  process(inputs){

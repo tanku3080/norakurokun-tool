@@ -7,7 +7,7 @@
 <p id="songTitle" class="hint">パックまたは下の2ファイルを選択。</p>
 <label>伴奏音源（MP3 / MP4 など）<input id="media" type="file" accept="audio/*,video/mp4,.mp3,.mp4,.m4a,.wav,.ogg,.flac"></label>
 <label>音程データ（chart.json）<input id="chart" type="file" accept=".json,application/json"></label>
-<label>歌唱難易度<select id="difficulty"><option value="easy" selected>やさしい（音程バー簡略化）</option><option value="normal">標準（軽い補正）</option><option value="original">原音程（補正なし）</option></select><span id="assistInfo" class="hint">判定 ±100セント</span></label><div class="buttons"><button id="start" disabled>マイクを許可して開始</button><button id="stop" disabled>停止・マイク切断</button></div>
+<label>歌唱難易度<select id="difficulty"><option value="easy" selected>やさしい（音程バー補助）</option><option value="normal">標準（軽い補正）</option><option value="original">原音程（補正なし）</option></select><span id="assistInfo" class="hint">判定 ±100セント</span></label><div class="buttons"><button id="start" disabled>マイクを許可して開始</button><button id="stop" disabled>停止・マイク切断</button></div>
 <p class="hint">音源・マイク音声はこのブラウザ内のみで処理する。録音・外部送信なし。ヘッドホン推奨。</p>
 <audio id="audio" controls preload="metadata"></audio>
 </section>
@@ -18,5 +18,5 @@
 <div class="lyrics"><p id="currentLyric">歌詞</p><p id="nextLyric"></p></div>
 <div class="subscores"><div><small>音程</small><strong id="pitchScore">--%</strong></div><div><small>リズム</small><strong id="rhythmScore">--%</strong></div><div><small>歌唱率</small><strong id="coverageScore">--%</strong></div></div><div class="stats"><div><small>総合（暫定）</small><strong id="score">--%</strong></div><div><small>あなたの音階 / 正解音階</small><strong id="note">--</strong> / <strong id="targetNote">--</strong><div id="pitchHint">歌唱待ち</div></div><div><small>声量</small><meter id="level" min="0" max="1" value="0"></meter></div></div>
 </section>
-<section class="options"><label class="octave"><input id="octave" type="checkbox" checked> オクターブ違いを許容する（歌いやすい高さで歌う）</label><label>マイク遅延補正（ms） <input id="delay" type="number" min="-500" max="1000" step="10" value="80"></label><p class="hint">判定幅はやさしい±100、標準±75、原音程±50セント。音程は10msフレーム直比較、フレーズ終了時に±200msの制約付きDTWで再評価。リズムは元の時間軸で有声区間の重なりを評価。歌唱率は基準有声区間に対する入力有声率。無声は音程比較から除外するが総合に反映。バーは表示専用。旧素材は暫定採点になる。オクターブ許容時は正解に近いオクターブへ歌唱軌跡を表示する。シーク時は採点をリセット。音程・歌詞データは自動推定であり、正確性を保証しない。</p></section>
-</main><script type="module" src="app-v6.mjs"></script></body></html>
+<section class="options"><label class="octave"><input id="octave" type="checkbox" checked> オクターブ違いを許容する（歌いやすい高さで歌う）</label><label>マイク遅延補正（ms） <input id="delay" type="number" min="-500" max="1000" step="10" value="80"></label><p class="hint">判定幅はやさしい±100、標準±75、原音程±50セント。音程は10msフレーム直比較、フレーズ終了時に±200msの制約付きDTWで再評価。リズムは元の時間軸で有声区間の重なりを評価。歌唱率は基準有声区間に対する入力有声率。無声は音程比較から除外するが総合に反映。バーは表示専用だが、表示音程と採点基準が許容幅を超えて食い違わないよう生成する。旧素材は暫定採点になる。オクターブ許容時は正解に近いオクターブへ歌唱軌跡を表示する。シーク時は採点をリセット。音程・歌詞データは自動推定であり、正確性を保証しない。</p></section>
+</main><script type="module" src="app-v6.mjs?v=20261209-61"></script></body></html>

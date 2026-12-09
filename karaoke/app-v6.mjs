@@ -1,17 +1,17 @@
 import { COLORS,midiName,validateChart,timeLabel } from './core.mjs?v=20261208-4';
 import {readKaraokeBundle} from './bundle.mjs?v=20261208-4';
-import {viewRange,sectionState,alignOctave,lyricRows,cleanChartWarning,phrases,clamp} from './presentation.mjs?v=20261208-41';
-import {MODES,simplifyNotes} from './assist-v5.mjs';
-import {STEP,RATE,getReference,displayNotes,phraseRanges,alignPhrase,evaluateFrames,summarize,fold} from './frames-v6.mjs';
+import {viewRange,sectionState,lyricRows,cleanChartWarning,clamp} from './presentation.mjs?v=20261208-41';
+import {MODES} from './assist-v5.mjs';
+import {STEP,RATE,getReference,displayNotes,phraseRanges,alignPhrase,evaluateFrames,summarize,fold} from './frames-v6.mjs?v=20261209-61';
 const $=id=>document.getElementById(id);
 const audio=$('audio'), canvas=$('pitch'), ctx=canvas.getContext('2d');
 let sourceChart=null,chart=null, objectUrl=null, stream=null, ac=null, analyser=null, samples=null, running=false, starting=false;
 let marks=new Map(), lastBin=-1, pitch=null, rms=0, lastSection=-1, lastLyric='', range=[48,72];
 let matched=0, judged=0, session=0, loadId=0;
-let trail=[],rangeSection=-2,mode='easy',sections=[],ref=null,ranges=[],voice=[],finished=0,totals={},capture=null,acceptAfter=0,firstBin=-1;
+let trail=[],rangeSection=-2,mode='easy',sections=[],ref=null,ranges=[],voice=[],finished=0,totals={},timing={},capture=null,acceptAfter=0,firstBin=-1,clockAnchor=null;
 const fresh=()=>({target:0,voiced:0,hit:0,aligned:0,union:0,intersection:0});
 function accumulate(a,b){for(const k of Object.keys(a))a[k]+=b[k];return a;}
-function displayScore(s){const v=summarize(s);for(const [id,key] of [['score','overall'],['pitchScore','pitch'],['rhythmScore','rhythm'],['coverageScore','coverage']])$(id).textContent=s.target?v[key]+'%':'--%';}
+function displayScore(s){const v=summarize({...s,...timing,hit:s.hit,aligned:s.aligned});for(const [id,key] of [['score','overall'],['pitchScore','pitch'],['rhythmScore','rhythm'],['coverageScore','coverage']])$(id).textContent=timing.target?v[key]+'%':'--%';}
 function finalize(until,partial=false){
  if(!ref||firstBin<0)return;
  while(finished<ranges.length){const [a,z]=ranges[finished];if(a>until||(!partial&&z>until))break;
@@ -21,7 +21,7 @@ function finalize(until,partial=false){
  displayScore(totals);
 }
 function liveScore(bin){
- finalize(bin+1);const range=ranges[finished];if(!range||bin<range[0]||firstBin<0)return;
+ finalize(bin+1);const range=ranges[finished];if(!range||bin<range[0]||firstBin<0){displayScore(totals);return;}
  const start=Math.max(range[0],firstBin),end=Math.min(bin+1,range[1]);if(end<=start)return;
  const r=ref.cents.slice(start,end),v=Array.from({length:r.length},(_,i)=>voice[start+i]??null);
  displayScore(accumulate({...totals},evaluateFrames(r,v,null,$('octave').checked,MODES[mode].tolerance)));
@@ -30,13 +30,13 @@ const status=text=>$('status').textContent=text;
 function updateButtons(){
   $('start').disabled=starting||running||!chart||!objectUrl||!Number.isFinite(audio.duration)||
     Math.abs(audio.duration-chart.duration)>1.5||!ref?.cents.some(Number.isFinite);
-  $('stop').disabled=!running&&!starting;$('difficulty').disabled=running||starting;$('octave').disabled=running||starting;
+  $('stop').disabled=!running&&!starting;$('difficulty').disabled=running||starting;$('octave').disabled=running||starting;$('delay').disabled=running||starting;
 }
-function resetScore(){marks.clear();trail=[];voice=[];finished=0;totals=fresh();firstBin=-1;acceptAfter=ac?.currentTime||0;displayScore(totals);rangeSection=-2;matched=0;judged=0;lastBin=-1;pitch=null;rms=0;$('score').textContent='--%';$('note').textContent='--';$('targetNote').textContent='--';$('pitchHint').textContent='歌唱待ち';$('level').value=0;}
+function resetScore(){marks.clear();trail=[];voice=[];finished=0;totals=fresh();timing=fresh();clockAnchor=null;firstBin=-1;acceptAfter=ac?.currentTime||0;displayScore(totals);rangeSection=-2;matched=0;judged=0;lastBin=-1;pitch=null;rms=0;$('score').textContent='--%';$('note').textContent='--';$('targetNote').textContent='--';$('pitchHint').textContent='歌唱待ち';$('level').value=0;}
 function applyDifficulty(){
   mode=$('difficulty').value;resetScore();
   ref=sourceChart?getReference(sourceChart):null;ranges=ref?phraseRanges(ref.cents):[];
-  chart=sourceChart?{...sourceChart,notes:simplifyNotes(displayNotes(ref,sourceChart.duration),mode)}:null;
+  chart=sourceChart?{...sourceChart,notes:displayNotes(ref,sourceChart.duration,MODES[mode].tolerance)}:null;
   sections=chart?ranges.map(([a,b])=>({start:a*STEP,end:b*STEP})):[];
   $('assistInfo').textContent=chart?(ref.origin==='vocal-frames'?'10msフレーム採点':'旧素材・音符由来の暫定採点')+' / 表示 '+chart.notes.length+'本 / 判定 ±'+Math.round(MODES[mode].tolerance*100)+'セント'+(!chart.notes.length?'（原音程に切り替えてください）':''):'判定 ±'+Math.round(MODES[mode].tolerance*100)+'セント';
   lastSection=-1;lastLyric='';refreshRange();checkFiles();
@@ -85,7 +85,7 @@ $('chart').addEventListener('change',async e=>{
 });
 $('bundle').addEventListener('change',async e=>{
   const id=++loadId;await stop();if(id!==loadId)return;resetScore();
-  sourceChart=null;chart=null;sections=[];if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=null;
+  sourceChart=null;chart=null;ref=null;ranges=[];sections=[];if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=null;
   audio.removeAttribute('src');audio.load();$('media').value='';$('chart').value='';
   updateButtons();status('カラオケパック読み込み中');
   try{const pack=await readKaraokeBundle(e.target.files[0]);if(id!==loadId)return;
@@ -102,7 +102,7 @@ $('start').addEventListener('click',async()=>{
     if(id!==session){incoming.getTracks().forEach(t=>t.stop());return;}
     stream=incoming;ac=new AudioContext({sampleRate:RATE});await ac.resume();
     if(ac.sampleRate!==RATE)throw Error('16kHz音声処理に非対応です');
-    await ac.audioWorklet.addModule('./mic-v6.mjs');
+    await ac.audioWorklet.addModule('./mic-v6.mjs?v=20261209-61');
     if(id!==session)return;
     capture=new AudioWorkletNode(ac,'norakuro-pitch-v6');
     const mute=ac.createGain();mute.gain.value=0;ac.createMediaStreamSource(stream).connect(capture).connect(mute).connect(ac.destination);
@@ -116,18 +116,25 @@ $('start').addEventListener('click',async()=>{
 $('stop').addEventListener('click',()=>{void stop();});
 audio.addEventListener('ended',()=>{void stop();});
 audio.addEventListener('seeking',()=>{resetScore();});
-audio.addEventListener('pause',()=>{if(running)status('一時停止');});
+audio.addEventListener('pause',()=>{clockAnchor=null;if(running)status('一時停止');});
 audio.addEventListener('play',()=>{if(running)status('歌唱中');else status('音源試聴中（採点なし）');});
+audio.addEventListener('playing',()=>{if(running&&ac){clockAnchor={audio:audio.currentTime,context:ac.currentTime};acceptAfter=ac.currentTime;if(firstBin<0){firstBin=Math.floor(audio.currentTime/STEP);lastBin=firstBin-1;while(finished<ranges.length&&ranges[finished][1]<=firstBin)finished++;}}});
+audio.addEventListener('ratechange',()=>{clockAnchor=null;});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&running)audio.pause();});
 window.addEventListener('pagehide',()=>{session++;stream?.getTracks().forEach(t=>t.stop());if(objectUrl)URL.revokeObjectURL(objectUrl);});
 function sample(data){
  if(!running||audio.paused||audio.seeking||!ac||!ref||data.time<acceptAfter)return;
  const offset=Math.max(-500,Math.min(1000,Number($('delay').value)||0))/1000;
- const time=audio.currentTime-(ac.currentTime-data.time)-offset;
+ if(!clockAnchor)clockAnchor={audio:audio.currentTime,context:ac.currentTime};
+ const predicted=clockAnchor.audio+(ac.currentTime-clockAnchor.context)*audio.playbackRate;
+ if(Math.abs(predicted-audio.currentTime)>.09)clockAnchor={audio:audio.currentTime,context:ac.currentTime};
+ const time=clockAnchor.audio+(data.time-clockAnchor.context)*audio.playbackRate-offset;
  const bin=Math.floor(time/STEP);if(bin<0||bin>=ref.cents.length||bin<=lastBin)return;
- if(firstBin<0){firstBin=bin;while(finished<ranges.length&&ranges[finished][1]<=bin)finished++;}
+ if(firstBin<0){firstBin=bin;lastBin=bin-1;while(finished<ranges.length&&ranges[finished][1]<=bin)finished++;}
  const raw=data.confidence>=.78&&data.rms>=.002&&Number.isFinite(data.pitch)?data.pitch:null;
- pitch=raw;rms=data.rms;voice[bin]=raw;lastBin=bin;
+ pitch=raw;rms=data.rms;voice[bin]=raw;
+ for(let i=Math.max(firstBin,lastBin+1);i<=bin;i++){const a=Number.isFinite(ref.cents[i]),b=i===bin&&Number.isFinite(raw);if(a)timing.target++;if(a&&b){timing.voiced++;timing.intersection++;}if(a||b)timing.union++;if(a&&i!==bin)marks.set(i,'miss');}
+ lastBin=bin;
  const target=ref.cents[bin],adjusted=fold(raw,Number.isFinite(target)?target/100:null,$('octave').checked);
  const result=Number.isFinite(target)?(Number.isFinite(adjusted)&&Math.abs(adjusted-target/100)<=MODES[mode].tolerance?'match':'miss'):null;
  if(result)marks.set(bin,result);
