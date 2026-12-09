@@ -44,8 +44,8 @@ try{
    assert.ok(data.length>2);
    assert.ok((data[0]===255&&(data[1]&224)===224)||(data[0]===73&&data[1]===68&&data[2]===51),name+' is not MP3');
  }
- assert.equal(await page.locator('a[download="vocals.mp3"]').count(),0);
- for(const name of ['lyrics.json','chart.json','melody.mid'])assert.equal(await page.locator('a[download="'+name+'"]').count(),1);
+ assert.equal(await page.locator('a[download="vocals.mp3"]').count(),0);assert.equal(await page.locator('a[download="melody.mid"]').count(),0);
+ for(const name of ['lyrics.json','chart.json'])assert.equal(await page.locator('a[download="'+name+'"]').count(),1);
  const lyric=await page.locator('a[download="lyrics.json"]').evaluate(async a=>await (await fetch(a.href)).json());
  const chart=await page.locator('a[download="chart.json"]').evaluate(async a=>await (await fetch(a.href)).json());
  assert.equal(chart.reference.origin,'vocal-frames');assert.equal(chart.reference.hopMs,10);assert.ok(chart.reference.cents.some(Number.isFinite));assert.ok(Math.abs(chart.reference.cents.length-Math.ceil(chart.duration*100))<=1);
@@ -57,6 +57,6 @@ try{
  assert.ok(lyric.lyrics.some(l=>l.words.length>0),'expected word timestamps');
  assert.equal(await page.locator('#outputs audio').count(),1);
  assert.ok(lyric.lyrics.some(l=>/hello|world|test|karaoke|system/i.test(l.text)),JSON.stringify(lyric.lyrics));
- await page.locator('#saveEdits').click();const edited=await page.locator('a[download="chart.json"]').evaluate(async a=>await (await fetch(a.href)).json());assert.deepEqual(edited.reference,chart.reference);
+ await page.locator('#saveEdits').click();const edited=await page.locator('a[download="chart.json"]').evaluate(async a=>await (await fetch(a.href)).json());assert.deepEqual(edited.reference,chart.reference);assert.equal(await page.locator('a[download="melody.mid"]').count(),0);
  console.log('Real browser speech recognition, nonempty timed lyrics, one audio output, versioned modules: PASS');
 }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}

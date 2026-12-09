@@ -26,7 +26,7 @@ try{
  browser=await chromium.launch({headless:true,args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--use-file-for-fake-audio-capture='+mic]});
  const page=await browser.newPage({permissions:['microphone']});page.on('pageerror',e=>console.error(e.message));
  await page.goto('http://127.0.0.1:'+server.address().port);
- const audio=wave(8,0);
+ const audio=wave(8,0.04);
  const chart=Buffer.from(JSON.stringify({version:1,timeUnit:'seconds',duration:8,notes:[{start:.3,end:1,midi:69},{start:1,end:1.14,midi:70},{start:1.14,end:3,midi:69},{start:3,end:7,midi:72}],lyrics:[{start:0,end:3,text:'テスト',words:[]},{start:3,end:7,text:'次の歌詞',words:[]}]}));
  const head=Buffer.from(JSON.stringify({version:1,title:'CI test',audioName:'accompaniment.wav',audioLength:audio.length,chartLength:chart.length}));
  const prefix=Buffer.alloc(8);prefix.write('NRK1');prefix.writeUInt32BE(head.length,4);
@@ -34,6 +34,12 @@ try{
  await page.waitForFunction(()=>!document.querySelector('#start').disabled,{},{timeout:15000});
  assert.equal(await page.locator('#songTitle').textContent(),'CI test');
  assert.match(await page.locator('#assistInfo').textContent(),/旧素材.*表示 2本/);
+ assert.equal(await page.locator('#scoring').isChecked(),false);assert.equal(await page.locator('#scorePanel').isVisible(),false);
+ await page.locator('#start').click();await page.waitForFunction(()=>document.querySelector('#audio').currentTime>.5);assert.equal(await page.locator('#score').textContent(),'--%');await page.locator('#stop').click();await page.waitForFunction(()=>document.querySelector('#stop').disabled);await page.locator('#audio').evaluate(a=>a.currentTime=0);
+ await page.locator('#scoring').check();assert.equal(await page.locator('#scorePanel').isVisible(),true);
+ await page.locator('#key').selectOption('3');await page.locator('#applyKey').click();await page.waitForFunction(()=>document.querySelector('#keyStatus').textContent.startsWith('適用キー'),{},{timeout:90000});
+ const shifted=await page.locator('#audio').evaluate(async a=>{const ctx=new OfflineAudioContext(1,1,16000),b=await ctx.decodeAudioData(await (await fetch(a.src)).arrayBuffer());const v=b.getChannelData(0);let crossings=0;for(let i=16001;i<32000;i++)if(v[i-1]<0&&v[i]>=0)crossings++;return {duration:b.duration,hz:crossings};});assert.ok(Math.abs(shifted.duration-8)<.02);assert.ok(Math.abs(shifted.hz-523)<15,JSON.stringify(shifted));
+ await page.locator('#key').selectOption('0');await page.locator('#applyKey').click();await page.waitForFunction(()=>document.querySelector('#keyStatus').textContent==='適用キー 0');await page.waitForFunction(()=>!document.querySelector('#start').disabled);
  await page.locator('#difficulty').selectOption('original');assert.match(await page.locator('#assistInfo').textContent(),/表示 4本/);
  await page.locator('#difficulty').selectOption('easy');
  await page.locator('#start').click();
