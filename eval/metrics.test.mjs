@@ -131,3 +131,21 @@ test('summarize micro-averages counts and pools timing errors', () => {
   assert.equal(s.notes.onsetMaeMs, 10); // pooled errors [20, 0]
   assert.equal(s.frames.recall, 0); // case a: 40 voiced ref frames, no estimates
 });
+
+
+test('primary matching uses timing, never pitch, to select correspondence', () => {
+  const refs = [N(0, 100, 60), N(100, 200, 62)];
+  const ests = [N(0, 120, 62), N(80, 200, 60)];
+  const primary = evaluateNotes(refs, ests);
+  assert.equal(primary.matchedCount, 2);
+  assert.equal(primary.pitchClassAccuracy, 0);
+  assert.equal(primary.onsetMaeMs, 10);
+});
+test('equal-size inputs allow explicit unmatched notes on both sides', () => {
+  const refs = [N(0, 100, 60), N(300, 400, 62)];
+  const ests = [N(0, 100, 60), N(600, 700, 62)];
+  const result = matchNotes(refs, ests);
+  assert.equal(result.pairs.length, 1);
+  assert.deepEqual(result.missing, [refs[1]]);
+  assert.deepEqual(result.spurious, [ests[1]]);
+});
