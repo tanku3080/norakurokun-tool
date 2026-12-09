@@ -7,3 +7,5 @@ select{font:inherit;color:inherit;background:#111922;border:1px solid #52667a;bo
 .subscores{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:12px;margin:8px 0 16px}.subscores small{display:block;color:#aebed0}.subscores strong{font-size:24px;font-variant-numeric:tabular-nums}
 
 [hidden]{display:none!important}#applyKey{margin-top:6px}#keyStatus{display:block;margin-top:4px}#scoreStats[hidden]{display:none}canvas{height:clamp(180px,25vw,290px)}
+
+.subscores{grid-template-columns:repeat(auto-fit,minmax(95px,1fr));}

@@ -1,6 +1,6 @@
 import {STEP,fold} from './frames-v6.mjs?v=20261209-61';
-import {alignPhrase} from './scoring-v8.mjs';
-export {alignPhrase};
+import {alignPhrase as alignV8} from './scoring-v8.mjs';
+export const alignPhrase=(ref,input,octave=true,band=50)=>alignV8(ref,input,octave,band);
 const finite=Number.isFinite;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const median=a=>{const b=a.slice().sort((x,y)=>x-y);return b[Math.floor(b.length/2)];};
@@ -8,14 +8,14 @@ const median=a=>{const b=a.slice().sort((x,y)=>x-y);return b[Math.floor(b.length
 // v9 scoring: note-level judgement, five items, nonlinear score conversion.
 // The goal is a distribution where ordinary singing lands in the mid-80s and
 // only genuinely accurate singing passes 90, instead of a pitch-matching test.
-// Enjoy leans JOYSOUND (fun first); Precision leans DAM (strict).
+// Original, uncalibrated presets; not commercial scoring algorithms.
 // Pitch tolerances are in semitones: full points inside `full`, zero at `zero`,
 // linear between. Curve anchors map the weighted raw score (0-100) to points.
 export const PRESETS={
  enjoy:{full:.5,zero:1.5,trimHead:.15,trimTail:.1,stabilityFull:15,stabilityZero:60,
   weights:{pitch:40,rhythm:20,stability:15,expression:25},
   curve:[[0,0],[15,40],[30,62],[45,74],[60,82],[75,89],[88,95],[100,100]]},
- precision:{full:.4,zero:1.2,trimHead:.1,trimTail:.05,stabilityFull:12,stabilityZero:45,
+ precision:{full:.5,zero:1.2,trimHead:.1,trimTail:.05,stabilityFull:12,stabilityZero:45,
   weights:{pitch:50,rhythm:20,stability:15,expression:15},
   curve:[[0,0],[20,38],[40,58],[55,70],[70,80],[85,89],[95,96],[100,100]]}
 };
@@ -32,6 +32,18 @@ export function convertScore(raw,preset=PRESETS.enjoy){
   if(raw<=c[i][0]){const [x0,y0]=c[i-1],[x1,y1]=c[i];return y0+(y1-y0)*(raw-x0)/(x1-x0);}
  }
  return 100;
+}
+// Bound each DTW window without splitting a displayed note; very long notes
+// use direct comparison rather than dropping any part of the note.
+export function scoringRanges(notes){
+ const ranges=[];for(const n of notes){const a=Math.round(n.start/STEP),b=Math.round(n.end/STEP),last=ranges.at(-1);
+ if(last&&a-last[1]<=50&&b-last[0]<=800)last[1]=b;else ranges.push([a,b]);}
+ return ranges;
+}
+export function sliceNotes(notes,start,end,offset=start,minPartial=1){
+ return notes.flatMap(n=>{const a=Math.round(n.start/STEP),b=Math.round(n.end/STEP),x=Math.max(a,start),y=Math.min(b,end);
+ if(y<=x||(b>end&&y-x<minPartial))return [];
+ return [{start:(x-offset)*STEP,end:(y-offset)*STEP,midi:n.midi,clippedStart:x>a,clippedEnd:y<b}];});
 }
 export function emptyTotals9(){
  return {pitchSum:0,pitchWeight:0,stabilitySum:0,stabilityWeight:0,onsetSum:0,onsets:0,
@@ -97,64 +109,67 @@ function detectFall(series,med){
 // voice: 10ms pitch frames (midi float or null). map: DTW index map or null.
 export function evaluateNotes(notes,voice,map=null,octave=true,preset=PRESETS.enjoy){
  const totals=emptyTotals9(),noteMarks=[];
- let prevMidi=null;
+ let prevMidi=null,prevEnd=-Infinity;
  for(const n of notes){
   const a=Math.max(0,Math.round(n.start/STEP)),b=Math.min(voice.length,Math.round(n.end/STEP));
   const len=b-a;if(len<=0)continue;
   totals.expression.notes++;
   const at=i=>{const p=voice[map?map[i]:i];return finite(p)?fold(p,n.midi,octave):null;};
+  const rawAt=i=>{const p=voice[i];return finite(p)?fold(p,n.midi,octave):null;};
   // Rhythm: when the sung pitch arrives at this note (closer to it than to
   // the previous note), so a consistently sharp singer is not punished twice.
   // Legato repeats of the same pitch count as on time.
   totals.onsets++;
   const arrived=i=>{
-   const p=at(i);if(!finite(p))return false;
+   const p=rawAt(i);if(!finite(p))return false;
    const dThis=Math.abs(p-n.midi);
-   if(prevMidi===null)return dThis<=1.5;
+   if(prevMidi===null||a-prevEnd>3)return dThis<=1.5;
    return dThis<=1.5&&dThis<=Math.abs(fold(p,prevMidi,octave)-prevMidi);
   };
   let delay=null;
-  if(arrived(a)){
+  if(n.clippedStart||(prevMidi!==null&&a-prevEnd<=3&&Math.abs(fold(n.midi,prevMidi,octave)-prevMidi)<.001&&arrived(a))){delay=0;}else if(arrived(a)){
    let i=a;while(i>Math.max(0,a-30)&&arrived(i-1))i--;
-   delay=i===Math.max(0,a-30)&&arrived(i-1)?0:i-a;
+   delay=i-a;
   }else{
-   for(let i=a+1;i<Math.min(voice.length,a+51);i++){if(arrived(i)){delay=i-a;break;}}
+   for(let i=a+1;i<Math.min(b,a+51);i++){if(arrived(i)){delay=i-a;break;}}
   }
-  totals.onsetSum+=delay===null?0:clamp(delay<=0?1+delay/60:1-delay/50,0,1);
-  prevMidi=n.midi;
+  totals.onsetSum+=delay===null?0:clamp(delay<=0?1+Math.min(0,delay+5)/60:1-Math.max(0,delay-5)/50,0,1);
+  prevMidi=n.midi;prevEnd=b;
   const head=len>=8?Math.min(6,Math.round(len*preset.trimHead)):0;
   const tail=len>=8?Math.min(4,Math.round(len*preset.trimTail)):0;
-  const core=[];
-  for(let i=a+head;i<b-tail;i++){const p=at(i);if(finite(p))core.push(p);}
+  const alignedCore=[],rawCore=[];
+  for(let i=a+head;i<b-tail;i++){alignedCore.push(at(i));rawCore.push(rawAt(i));}
+  const core=alignedCore.filter(finite);
   const weight=Math.max(1,len-head-tail);
   totals.pitchWeight+=weight;totals.stabilityWeight+=weight;
-  if(core.length<Math.max(2,weight*.25)){noteMarks.push({points:0,error:null,vibrato:false});continue;}
+  if(core.length<Math.min(weight,Math.max(2,weight*.25))){noteMarks.push({points:0,error:null,vibrato:false});continue;}
   totals.expression.scored++;
   const med=median(core),error=med-n.midi;
   // Median accuracy plus per-frame accuracy: wild oscillation around the
   // target must not pass as perfect pitch.
   const framePoints=core.reduce((s,p)=>s+partialCurve(p-n.midi,preset),0)/core.length;
   const points=.5*partialCurve(error,preset)+.5*framePoints;
-  totals.pitchSum+=points*weight;
+  totals.pitchSum+=points*weight*Math.min(1,core.length/weight+.15);
   // Stability is judged after the pitch arrives, so a shakuri approach
   // is not also punished as wobble.
-  const arriveAt=core.findIndex(p=>Math.abs(p-med)<=.5);
-  const steady=arriveAt>0?core.slice(arriveAt):core;
-  const mean=steady.reduce((s,x)=>s+x,0)/steady.length;
-  const std=Math.sqrt(steady.reduce((s,x)=>s+(x-mean)**2,0)/steady.length)*100;
-  const smoothCore=smoothSeries(core);
-  const vibrato=len>=50?detectVibrato(smoothCore):false;
+  // Technique timing is never DTW warped or compressed across unvoiced gaps.
+  const rawVoiced=rawCore.filter(finite),runs=[];let run=[];
+  for(const p of rawCore){if(finite(p))run.push(p);else if(run.length){runs.push(run);run=[];}}if(run.length)runs.push(run);
+  const longest=runs.sort((a,b)=>b.length-a.length)[0]||[];
+  const rawMed=rawVoiced.length?median(rawVoiced):n.midi;
+  const mean=rawVoiced.length?rawVoiced.reduce((s,x)=>s+x,0)/rawVoiced.length:0;
+  const std=rawVoiced.length?Math.sqrt(rawVoiced.reduce((s,x)=>s+(x-mean)**2,0)/rawVoiced.length)*100:Infinity;
+  const reliable=rawVoiced.length>=weight*.75&&points>=.6&&Math.abs(rawMed-n.midi)<=preset.zero;
+  const vibrato=reliable&&longest.length>=50&&Math.abs(median(longest)-n.midi)<=preset.full&&detectVibrato(smoothSeries(longest));
   if(len>=50)totals.expression.sustained++;
   if(vibrato)totals.expression.vibrato++;
-  // A controlled vibrato is stability, not wobble.
-  const stability=vibrato?1:clamp(1-Math.max(0,std-preset.stabilityFull)/(preset.stabilityZero-preset.stabilityFull),0,1);
+  const stability=(vibrato?1:clamp(1-Math.max(0,std-preset.stabilityFull)/(preset.stabilityZero-preset.stabilityFull),0,1))*Math.min(1,rawVoiced.length/weight+.15);
   totals.stabilitySum+=stability*weight;
-  const series=[];
-  for(let i=a;i<b;i++)series.push(at(i));
+  const series=[];for(let i=a;i<b;i++)series.push(rawAt(i));
   const smooth=smoothSeries(series);
-  if(detectShakuri(smooth,n.midi))totals.expression.shakuri++;
-  if(detectKobushi(smoothCore,med))totals.expression.kobushi++;
-  if(detectFall(smooth,med))totals.expression.fall++;
+  if(reliable&&!n.clippedStart&&detectShakuri(smooth,n.midi))totals.expression.shakuri++;
+  if(reliable&&longest.length>=15&&!vibrato&&detectKobushi(smoothSeries(longest),rawMed))totals.expression.kobushi++;
+  if(reliable&&!n.clippedEnd&&detectFall(smooth,rawMed))totals.expression.fall++;
   noteMarks.push({points,error,vibrato});
  }
  return {...totals,noteMarks};
@@ -169,14 +184,14 @@ export function summarize9(s,preset=PRESETS.enjoy){
  // earn the rest. The floor scales with how much was actually sung.
  const techniques=clamp((e.vibrato*2+e.shakuri+e.kobushi+e.fall)/Math.max(1,e.notes*.5),0,1);
  const expression=e.notes?(e.scored/e.notes)*(.5+.5*techniques):0;
- const coverage=finite(s.coverage)?s.coverage:0;
+ const coverage=finite(s.coverage)?clamp(s.coverage,0,1):0;
  const w=preset.weights;
  let raw=w.pitch*pitch+w.rhythm*rhythm+w.stability*stability+w.expression*expression;
  // Pitch gate: rhythm and stability cannot fully compensate for wrong notes.
  raw*=.55+.45*pitch;
  // Coverage guard: singing only the easy parts must not inflate the score.
- if(coverage<.75)raw*=.6+.4*(coverage/.75);
+ if(coverage<.75)raw*=coverage/.75;
  return {pitch:Math.round(pitch*100),rhythm:Math.round(rhythm*100),
   stability:Math.round(stability*100),expression:Math.round(expression*100),
-  coverage:Math.round(coverage*100),overall:Math.round(convertScore(raw,preset))};
+  coverage:Math.round(coverage*100),overall:coverage===0?0:Math.round(Math.min(convertScore(raw,preset),100*coverage+20,60+40*pitch))};
 }

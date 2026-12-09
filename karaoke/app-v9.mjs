@@ -4,7 +4,7 @@ import {viewRange,sectionState,lyricRows,cleanChartWarning,clamp} from './presen
 import {STEP,RATE,getReference,phraseRanges,fold} from './frames-v6.mjs?v=20261209-61';
 import {markerFilter,shiftReference} from './guide-v7.mjs';
 import {buildPracticeChart,noteResult,noteName} from './pitch-class-v8.mjs';
-import {alignPhrase,evaluateNotes,summarize9,PRESETS,emptyTotals9,addTotals9} from './scoring-v9.mjs';
+import {alignPhrase,evaluateNotes,summarize9,PRESETS,emptyTotals9,addTotals9,scoringRanges,sliceNotes} from './scoring-v9.mjs?v=20261209-91';
 const $=id=>document.getElementById(id);
 const audio=$('audio'), canvas=$('pitch'), ctx=canvas.getContext('2d');
 let sourceChart=null,chart=null, objectUrl=null, stream=null, ac=null, analyser=null, samples=null, running=false, starting=false;
@@ -24,25 +24,16 @@ function displayScore(s){
 // Guide notes fully inside [start,end) frames, rebased to the slice offset.
 // With truncateAt, the note in progress there is included provisionally
 // (ended at truncateAt) once it has at least 200ms of singing.
-function phraseNotes(start,end,offset,truncateAt=null){
- const notes=chart.notes.filter(n=>Math.round(n.start/STEP)>=start&&Math.round(n.end/STEP)<=end)
-  .map(n=>({start:n.start-offset*STEP,end:n.end-offset*STEP,midi:n.midi}));
- if(truncateAt!==null){
-  const current=chart.notes.find(n=>Math.round(n.start/STEP)>=start&&Math.round(n.start/STEP)<truncateAt&&Math.round(n.end/STEP)>truncateAt);
-  if(current&&truncateAt-Math.round(current.start/STEP)>=20)notes.push({start:current.start-offset*STEP,end:truncateAt*STEP-offset*STEP,midi:current.midi});
- }
- return notes;
-}
 function finalize(until,partial=false){
  if(!scoring()||!ref||firstBin<0)return;
  while(finished<ranges.length){const [a,z]=ranges[finished];if(a>until||(!partial&&z>until))break;
   const start=Math.max(a,firstBin),end=Math.min(z,until);
   if(end>start){
    // Extend the slice into the preceding rest so early onsets are measurable.
-   const ext=Math.max(firstBin,a-30);
+   const ext=Math.max(firstBin,start-30);
    const r=ref.cents.slice(ext,end),v=Array.from({length:r.length},(_,i)=>voice[ext+i]??null);
-   const map=alignPhrase(r,v,$('octave').checked,50);
-   addTotals9(totals,evaluateNotes(phraseNotes(start,end,ext,partial?end:null),v,map,$('octave').checked,PRESETS[preset]));
+   const map=r.length<=850?alignPhrase(r,v,$('octave').checked,50):null;
+   addTotals9(totals,evaluateNotes(sliceNotes(chart.notes,start,end,ext),v,map,$('octave').checked,PRESETS[preset]));
    /* DTW affects score only, never the live guide or its marks. */
   }
   if(z>until)break;finished++;
@@ -52,7 +43,7 @@ function finalize(until,partial=false){
 function liveScore(bin){if(!scoring())return;
  finalize(bin+1);const range=ranges[finished];if(!range||bin<range[0]||firstBin<0){displayScore(totals);return;}
  const end=Math.min(bin+1,range[1]),ext=Math.max(firstBin,range[0]-30);if(end<=ext)return;
- const notes=phraseNotes(range[0],end,ext,end);if(!notes.length){displayScore(totals);return;}
+ const notes=sliceNotes(chart.notes,Math.max(firstBin,range[0]),end,ext,20);if(!notes.length){displayScore(totals);return;}
  const v=Array.from({length:end-ext},(_,i)=>voice[ext+i]??null);
  displayScore(addTotals9({...totals,expression:{...totals.expression}},evaluateNotes(notes,v,null,$('octave').checked,PRESETS[preset])));
 }
@@ -86,12 +77,12 @@ function updateButtons(){
     Math.abs(audio.duration-chart.duration)>1.5||!ref?.cents.some(Number.isFinite)||!chart.notes.length;
   $('stop').disabled=!running&&!starting;$('difficulty').disabled=running||starting;$('preset').disabled=running||starting;$('octave').disabled=running||starting;$('delay').disabled=running||starting;$('scoring').disabled=running||starting;$('key').disabled=running||starting||keyBusy;$('applyKey').disabled=running||starting||keyBusy||!objectUrl||!chart;$('media').disabled=keyBusy;$('chart').disabled=keyBusy;$('bundle').disabled=keyBusy;
 }
-function resetScore(){marks.clear();trail=[];marker.reset();voice=[];finished=0;totals=emptyTotals9();timing=fresh();clockAnchor=null;firstBin=-1;acceptAfter=ac?.currentTime||0;displayScore(totals);rangeSection=-2;matched=0;judged=0;lastBin=-1;pitch=null;rms=0;$('score').textContent='--点';$('note').textContent='--';$('actualNote').textContent='';$('targetNote').textContent='--';$('pitchHint').textContent='歌唱待ち';$('level').value=0;}
+function resetScore(){$('scoreLabel').textContent='総合（暫定）';marks.clear();trail=[];marker.reset();voice=[];finished=0;totals=emptyTotals9();timing=fresh();clockAnchor=null;firstBin=-1;acceptAfter=ac?.currentTime||0;displayScore(totals);rangeSection=-2;matched=0;judged=0;lastBin=-1;pitch=null;rms=0;$('score').textContent='--点';$('note').textContent='--';$('actualNote').textContent='';$('targetNote').textContent='--';$('pitchHint').textContent='歌唱待ち';$('level').value=0;}
 function applyDifficulty(){
   mode=$('difficulty').value;resetScore();
   const practice=sourceChart?buildPracticeChart(shiftReference(getReference(sourceChart),key),sourceChart.duration,mode,$('octave').checked):null;
-  ref=practice?.reference??null;ranges=ref?phraseRanges(ref.cents):[];
-  chart=sourceChart?{...sourceChart,notes:practice.notes}:null;
+  ref=practice?.reference??null;
+  chart=sourceChart?{...sourceChart,notes:practice.notes}:null;ranges=chart?scoringRanges(chart.notes):[];
   sections=chart?chart.notes.map(n=>({start:n.start,end:n.end})).reduce((a,n)=>{const p=a.at(-1);if(p&&n.start-p.end<=.5&&n.end-p.start<=8)p.end=n.end;else a.push({...n});return a;},[]):[];
   $('assistInfo').textContent=chart?(ref.origin==='vocal-frames'?'ノート単位採点 v9':'旧素材・音符由来の暫定採点')+' / 表示 '+chart.notes.length+'本 / 音名基準・表示バーのノート単位採点'+(!chart.notes.length?'（原音程に切り替えてください）':''):'練習モードで確認';
   lastSection=-1;lastLyric='';refreshRange();checkFiles();
@@ -116,7 +107,7 @@ function checkFiles(){
   updateButtons();draw();
 }
 async function stop(){
-  if(running)finalize(Math.max(0,lastBin+1),true);
+  if(running){finalize(Math.max(0,lastBin+1),true);$('scoreLabel').textContent=audio.ended&&firstBin<=1?'総合（完奏）':'総合（途中・区間）';}
   session++;
   capture?.disconnect();capture=null;
   running=false;starting=false;audio.pause();
