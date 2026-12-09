@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ノラクロくん | カラオケ</title><link rel="stylesheet" href="style.css?v=20261209-7"></head>
 <body><main>
-<header><div><p class="eyebrow">NORAKURO KARAOKE / v7</p><h1>カラオケ</h1></div><span id="status" role="status">ファイル未選択</span></header>
+<header><div><p class="eyebrow">NORAKURO KARAOKE / v8</p><h1>カラオケ</h1></div><span id="status" role="status">ファイル未選択</span></header>
 <section class="setup" aria-label="ファイル設定">
 <label style="grid-column:1/-1">カラオケパック（Discordの /karaoke start で取得）<input id="bundle" type="file" accept=".nrk,application/octet-stream"></label>
 <p id="songTitle" class="hint">パックまたは下の2ファイルを選択。</p>
@@ -16,7 +16,7 @@
 <canvas id="pitch" aria-label="音程バー。黄色は一致、赤は不一致、灰色は未判定。"></canvas>
 <div class="legend"><span><i class="match"></i>一致</span><span><i class="miss"></i>不一致 / 無音</span><span><i class="future"></i>未判定</span><span><i class="cursor"></i>現在位置</span><span><i class="voice"></i>あなたの歌声</span></div>
 <div class="lyrics"><p id="currentLyric">歌詞</p><p id="nextLyric"></p></div>
-<div class="subscores" id="scorePanel" hidden><div><small>音程</small><strong id="pitchScore">--%</strong></div><div><small>リズム</small><strong id="rhythmScore">--%</strong></div><div><small>歌唱率</small><strong id="coverageScore">--%</strong></div></div><div class="stats"><div id="scoreStats" hidden><small>総合（暫定）</small><strong id="score">--%</strong></div><div><small>あなたの音階 / 正解音階</small><strong id="note">--</strong> / <strong id="targetNote">--</strong><div id="pitchHint">歌唱待ち</div></div><div><small>声量</small><meter id="level" min="0" max="1" value="0"></meter></div></div>
+<div class="subscores" id="scorePanel" hidden><div><small>音程</small><strong id="pitchScore">--%</strong></div><div><small>リズム</small><strong id="rhythmScore">--%</strong></div><div><small>歌唱率</small><strong id="coverageScore">--%</strong></div></div><div class="stats"><div id="scoreStats" hidden><small>総合（暫定）</small><strong id="score">--%</strong></div><div><small>あなたの音階 / 正解音階</small><strong id="note">--</strong> / <strong id="targetNote">--</strong><div id="actualNote" class="hint"></div><div id="pitchHint">歌唱待ち</div></div><div><small>声量</small><meter id="level" min="0" max="1" value="0"></meter></div></div>
 </section>
-<section class="options"><label class="octave"><input id="octave" type="checkbox" checked> オクターブ違いを許容する（歌いやすい高さで歌う）</label><label>マイク遅延補正（ms） <input id="delay" type="number" min="-500" max="1000" step="10" value="80"></label><p class="hint">練習モードは採点なし。キーは伴奏・ガイド・採点基準に反映。ガイドは独立した平滑化、マーカーは中央値5点＋EMA。採点時は±50セント満点、±100セントまで部分点、フレーズ内±500ms DTW。休符は対象外。リズムは歌唱開始の遅れ、歌唱率は有声目標に対する入力有声率。マイク遅延は手動調整。旧素材は暫定採点。オクターブ許容時は正解に近いオクターブへ歌唱軌跡を表示する。シーク時は採点をリセット。音程・歌詞データは自動推定であり、正確性を保証しない。</p></section>
-<p class="hint">キー変更は端末内で処理。初回に <a href="https://www.npmjs.com/package/soundtouchjs/v/0.2.1">SoundTouchJS 0.2.1（LGPL-2.1）</a> を取得する。<a href="https://github.com/cutterbl/SoundTouchJS/tree/v0.2.1">対応ソース</a>。</p></main><script type="module" src="app-v7.mjs"></script></body></html>
+<section class="options"><label class="octave"><input id="octave" type="checkbox" checked> 音名で判定（推奨：高いドと低いドは同じ正解）</label><label>マイク遅延補正（ms） <input id="delay" type="number" min="-500" max="1000" step="10" value="80"></label><p class="hint">練習モードは採点なし。キーは伴奏・ガイド・採点基準に反映。ガイドは音名を維持してオクターブ飛びを補正し、マーカーは中央値5点＋EMA。採点は表示バーの半音単位の目標を10msフレームで比較。同じ音名は満点、隣接音の近い音程には部分点、フレーズ内±500ms DTW。表示バーのない区間は対象外。リズムは歌唱開始の遅れ、歌唱率は有声目標に対する入力有声率。マイク遅延は手動調整。旧素材は暫定採点。音名判定時は正解に近いオクターブへ歌唱軌跡を表示する。実際の声の高さは別表示。シーク時は採点をリセット。音程・歌詞データは自動推定であり、正確性を保証しない。</p></section>
+<p class="hint">キー変更は端末内で処理。初回に <a href="https://www.npmjs.com/package/soundtouchjs/v/0.2.1">SoundTouchJS 0.2.1（LGPL-2.1）</a> を取得する。<a href="https://github.com/cutterbl/SoundTouchJS/tree/v0.2.1">対応ソース</a>。</p></main><script type="module" src="app-v8.mjs?v=20261209-8"></script></body></html>

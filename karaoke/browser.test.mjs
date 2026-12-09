@@ -22,7 +22,7 @@ const server=createServer(async(req,res)=>{
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 let browser;
 try{
- const mic=path.join(root,'mic.wav');await writeFile(mic,wave(10));
+ const mic=path.join(root,'mic.wav');await writeFile(mic,wave(10,.2,220));
  browser=await chromium.launch({headless:true,args:['--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream','--use-file-for-fake-audio-capture='+mic]});
  const page=await browser.newPage({permissions:['microphone']});page.on('pageerror',e=>console.error(e.message));
  await page.goto('http://127.0.0.1:'+server.address().port);
@@ -46,16 +46,16 @@ try{
  assert.equal(await page.locator('#difficulty').isDisabled(),true);
  await page.waitForFunction(()=>document.querySelector('#audio').currentTime>1.5,{},{timeout:15000});
  assert.equal(await page.locator('#currentLyric').textContent(),'テスト');
- const early=parseInt(await page.locator('#score').textContent(),10);assert.ok(early>65,'expected matching pitch: '+early);
+ const early=parseInt(await page.locator('#score').textContent(),10);assert.ok(early>65,'expected matching pitch one octave lower: '+early);assert.ok(parseInt(await page.locator('#pitchScore').textContent(),10)>95);assert.equal(await page.locator('#pitchHint').textContent(),'音名一致');
  await page.waitForFunction(()=>document.querySelector('#audio').currentTime>4.5,{},{timeout:10000});
  assert.equal(await page.locator('#currentLyric').textContent(),'次の歌詞');
  const later=parseInt(await page.locator('#score').textContent(),10);assert.ok(later<early,'expected mismatching pitch: '+later);
  assert.ok(parseInt(await page.locator('#pitchScore').textContent(),10)<90);assert.ok(parseInt(await page.locator('#coverageScore').textContent(),10)>70);
- assert.equal(await page.locator('#note').textContent(),'A4');
+ assert.equal(await page.locator('#note').textContent(),'A');assert.equal(await page.locator('#actualNote').textContent(),'実際の高さ：A3');
  const colors=await page.locator('#pitch').evaluate(c=>{const {data}=c.getContext('2d').getImageData(0,0,c.width,c.height);let red=false,yellow=false,cyan=false;for(let i=0;i<data.length;i+=4){if(data[i]===233&&data[i+1]===106&&data[i+2]===96)red=true;if(data[i]===246&&data[i+1]===217&&data[i+2]===78)yellow=true;if(data[i]===98&&data[i+1]===228&&data[i+2]===241)cyan=true;}return{red,yellow,cyan};});
  assert.ok(colors.red&&colors.yellow&&colors.cyan,JSON.stringify(colors));
  await page.locator('#stop').click();
  await page.waitForFunction(()=>document.querySelector('#stop').disabled,{},{timeout:5000});
  assert.equal(await page.locator('#audio').evaluate(a=>a.paused),true);
- console.log('AudioWorklet frame capture, separate scores, legacy pack and colors: PASS');
+ console.log('AudioWorklet A3 input matches A4 guide, different note misses, separate scores and colors: PASS');
 }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));await rm(root,{recursive:true,force:true});}

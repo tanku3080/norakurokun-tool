@@ -1,1 +1,1 @@
-import './app-v7.mjs';
+import './app-v8.mjs';
