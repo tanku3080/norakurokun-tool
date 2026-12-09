@@ -115,7 +115,7 @@
       "id": "stepwise-scale",
       "description": "Semitone scale C4-C5 and back, legato 250ms notes",
       "durationMs": 5000,
-      "runtimeMs": 131,
+      "runtimeMs": 2935,
       "notes": {
         "guideEasy": {
           "referenceCount": 18,
@@ -192,7 +192,7 @@
       "id": "short-notes",
       "description": "Short notes 60/90/120/150ms between 500ms notes",
       "durationMs": 3420,
-      "runtimeMs": 63,
+      "runtimeMs": 2009,
       "notes": {
         "guideEasy": {
           "referenceCount": 9,
@@ -269,7 +269,7 @@
       "id": "octave-leaps",
       "description": "Sustained octave leaps up and down",
       "durationMs": 3300,
-      "runtimeMs": 46,
+      "runtimeMs": 1519,
       "notes": {
         "guideEasy": {
           "referenceCount": 6,
@@ -346,7 +346,7 @@
       "id": "harmonic-dominant",
       "description": "Weak fundamental / strong 2nd harmonic (octave-error trap)",
       "durationMs": 3310,
-      "runtimeMs": 49,
+      "runtimeMs": 1594,
       "notes": {
         "guideEasy": {
           "referenceCount": 7,
@@ -423,7 +423,7 @@
       "id": "consonant-onsets",
       "description": "80ms noise burst before each note",
       "durationMs": 3750,
-      "runtimeMs": 57,
+      "runtimeMs": 1804,
       "notes": {
         "guideEasy": {
           "referenceCount": 5,
@@ -500,7 +500,7 @@
       "id": "rests",
       "description": "Rests of 80/120/300/600ms between 400ms notes",
       "durationMs": 3600,
-      "runtimeMs": 41,
+      "runtimeMs": 1310,
       "notes": {
         "guideEasy": {
           "referenceCount": 5,
@@ -577,7 +577,7 @@
       "id": "shakuri",
       "description": "Pitch glides from -200/-300/+150 cents into target",
       "durationMs": 3450,
-      "runtimeMs": 57,
+      "runtimeMs": 1588,
       "notes": {
         "guideEasy": {
           "referenceCount": 4,
@@ -654,7 +654,7 @@
       "id": "vibrato",
       "description": "5.5Hz ±50 cent vibrato on long notes",
       "durationMs": 4260,
-      "runtimeMs": 67,
+      "runtimeMs": 2307,
       "notes": {
         "guideEasy": {
           "referenceCount": 4,
@@ -731,7 +731,7 @@
       "id": "mixed-phrase",
       "description": "Consonant + shakuri + short note + octave leap + vibrato + rest",
       "durationMs": 2960,
-      "runtimeMs": 45,
+      "runtimeMs": 1466,
       "notes": {
         "guideEasy": {
           "referenceCount": 5,
@@ -808,7 +808,7 @@
       "id": "silence-noise",
       "description": "Noise floor and breath swells, no voicing",
       "durationMs": 3000,
-      "runtimeMs": 54,
+      "runtimeMs": 1887,
       "notes": {
         "guideEasy": {
           "referenceCount": 0,
@@ -881,5 +881,6 @@
         "f1": null
       }
     }
-  ]
+  ],
+  "matching": "time-only maximum-cardinality assignment; explicit unmatched vertices"
 }
