@@ -37,8 +37,8 @@ recorded runtimes; no network is needed.
 
 Matching: a reference/estimated pair is a candidate only if the notes
 overlap in time and their onsets differ by ≤ 200 ms. Among candidates the
-assignment minimizes total cost
-`|Δonset|/200 + |Δoffset|/200 + (pitch class differs ? 2 : 0) + (same pitch class, octave differs ? 1 : 0)`.
+assignment first maximizes valid matches, then minimizes temporal cost
+`|Δonset|/200 + |Δoffset|/200`. Explicit dummy vertices allow unmatched notes on both sides. Pitch-aware matching is available via `{pitchAware: true}` for diagnostics only.
 
 - **pitchClassAccuracy** — matched notes with the correct pitch class /
   **all** reference notes. Missing notes stay in the denominator: a guide
@@ -108,12 +108,9 @@ register normalization (true octave leaps flattened); the
 harmonic-dominant case is detected one octave up on every note
 (octaveErrorRate 1.000) while pitch class stays correct. Frame-level
 voicing is nearly perfect on synthetic audio — note segmentation and
-post-processing are where quality is lost. These numbers are the P0
-starting line; re-run `node eval/run.mjs` after each change and compare
-against them.
+post-processing are where quality is lost. These numbers are the historical P0 starting line; re-run `node eval/run.mjs` after each change and compare against the recorded baseline commit (the runner follows the checked-out pipeline).
 
 ## CI
 
 `eval/*.test.mjs` should run in CI alongside the karaoke tests
-(`node --test eval/*.test.mjs`). The workflow file itself is maintained
-by GPT/user (Kuma's GitHub App cannot push workflow changes).
+(`node --test eval/*.test.mjs`). The workflow runs these tests on evaluation and pipeline changes.
