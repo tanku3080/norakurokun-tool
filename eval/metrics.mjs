@@ -2,12 +2,9 @@
 //
 // Note matching is a one-to-one assignment solved with the Hungarian
 // algorithm (no external dependencies). Candidate pairs must overlap in
-// time and start within 200 ms of each other. Cost follows the P0 design
-// agreed on issue #2:
-//
-//   cost = |dOnset|/200 + |dOffset|/200
-//        + (pitch class differs ? 2 : 0)
-//        + (same pitch class but octave differs ? 1 : 0)
+// time and start within 200 ms of each other. Primary matching uses time
+// only (issue #2); pitch never determines the primary assignment.
+// Optional pitch-aware matching is a diagnostic, not the primary metric.
 //
 // Missing notes (reference notes with no match) ALWAYS stay in the
 // denominator of accuracy rates: a guide that drops hard notes must not
@@ -15,18 +12,16 @@
 // by accident.
 
 const ONSET_WINDOW_MS = 200;
-const DUMMY_COST = 1e5; // "leave unmatched" — beats any realistic pair cost
-const FORBIDDEN_COST = 1e9; // not a candidate pair
 
 const pitchClassOf = (midi) => ((Math.round(midi) % 12) + 12) % 12;
 const overlapMs = (a, b) => Math.min(a.endMs, b.endMs) - Math.max(a.startMs, b.startMs);
 
-function pairCost(ref, est) {
+function pairCost(ref, est, pitchAware = false) {
   const dOn = Math.abs(est.startMs - ref.startMs);
   const dOff = Math.abs(est.endMs - ref.endMs);
   const pcMatch = pitchClassOf(ref.midi) === pitchClassOf(est.midi);
   const octaveDiff = pcMatch ? (Math.round(est.midi) - Math.round(ref.midi)) / 12 : 0;
-  return dOn / ONSET_WINDOW_MS + dOff / ONSET_WINDOW_MS + (pcMatch ? 0 : 2) + (pcMatch && octaveDiff !== 0 ? 1 : 0);
+  return dOn / ONSET_WINDOW_MS + dOff / ONSET_WINDOW_MS + (pitchAware ? (pcMatch ? 0 : 2) + (pcMatch && octaveDiff !== 0 ? 1 : 0) : 0);
 }
 
 function isCandidate(ref, est) {
@@ -88,21 +83,30 @@ export function hungarian(cost) {
 // One-to-one matching between reference and estimated notes.
 // Notes: {startMs, endMs, midi}. Returns matched pairs plus the
 // unmatched reference notes (missing) and estimated notes (spurious).
-export function matchNotes(referenceNotes, estimatedNotes) {
+export function matchNotes(referenceNotes, estimatedNotes, { pitchAware = false } = {}) {
   const nRef = referenceNotes.length;
   const nEst = estimatedNotes.length;
   const pairs = [];
   const matchedRef = new Set();
   const matchedEst = new Set();
   if (nRef > 0 && nEst > 0) {
-    const n = Math.max(nRef, nEst);
+    // Explicit unmatched vertices on BOTH sides, even for equal counts.
+    // Maximize valid matches first, then minimize their temporal cost.
+    const n = nRef + nEst;
+    let maxCost = 0;
+    for (const ref of referenceNotes) for (const est of estimatedNotes) {
+      if (isCandidate(ref, est)) maxCost = Math.max(maxCost, pairCost(ref, est, pitchAware));
+    }
+    const dummyCost = (maxCost + 1) * (n + 1);
+    const forbiddenCost = dummyCost * (2 * n + 1);
     const cost = [];
     for (let i = 0; i < n; i++) {
       const row = [];
       for (let j = 0; j < n; j++) {
-        if (i >= nRef || j >= nEst) row.push(DUMMY_COST);
-        else if (isCandidate(referenceNotes[i], estimatedNotes[j])) row.push(pairCost(referenceNotes[i], estimatedNotes[j]));
-        else row.push(FORBIDDEN_COST);
+        if (i >= nRef && j >= nEst) row.push(0);
+        else if (i >= nRef || j >= nEst) row.push(dummyCost);
+        else if (isCandidate(referenceNotes[i], estimatedNotes[j])) row.push(pairCost(referenceNotes[i], estimatedNotes[j], pitchAware));
+        else row.push(forbiddenCost);
       }
       cost.push(row);
     }
@@ -122,7 +126,7 @@ export function matchNotes(referenceNotes, estimatedNotes) {
         pitchClassMatch: pcMatch,
         exactMatch: Math.round(est.midi) === Math.round(ref.midi),
         octaveDiff: pcMatch ? (Math.round(est.midi) - Math.round(ref.midi)) / 12 : null,
-        cost: pairCost(ref, est),
+        cost: pairCost(ref, est, pitchAware),
       });
       matchedRef.add(i);
       matchedEst.add(j);
@@ -148,8 +152,8 @@ const rate = (num, den) => (den > 0 ? num / den : null);
 // missing notes count against the score. onsetAbsErrors/offsetAbsErrors
 // are returned for pooling in summarize(); strip them before serializing
 // if a lean report is wanted.
-export function evaluateNotes(referenceNotes, estimatedNotes) {
-  const { pairs, missing, spurious } = matchNotes(referenceNotes, estimatedNotes);
+export function evaluateNotes(referenceNotes, estimatedNotes, options = {}) {
+  const { pairs, missing, spurious } = matchNotes(referenceNotes, estimatedNotes, options);
   const referenceCount = referenceNotes.length;
   const estimatedCount = estimatedNotes.length;
   const pitchClassMatchCount = pairs.filter((p) => p.pitchClassMatch).length;
