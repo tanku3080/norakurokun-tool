@@ -1,7 +1,7 @@
 name: Karaoke Browser CI
 on:
   push:
-    branches: [main, 'feat/karaoke-scoring-v9', 'feat/eval-harness']
+    branches: [main, 'feat/karaoke-scoring-v9', 'feat/eval-harness', 'fix/karaoke-v9-feedback']
     paths: ['karaoke/**','separator/**','eval/**','.github/workflows/karaoke-ci.yml']
 permissions:
   contents: read
@@ -16,6 +16,6 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --no-package-lock playwright@1.51.1
       - run: npx playwright install --with-deps chromium
-      - run: node --check karaoke/app-v9.mjs && node --check karaoke/mic-v6.mjs && node --test karaoke/presentation.test.mjs karaoke/assist-v5.test.mjs karaoke/frames-v6.test.mjs karaoke/guide-v7.test.mjs karaoke/pitch-class-v8.test.mjs karaoke/scoring-v9.test.mjs
+      - run: node --check karaoke/app-v9-feedback.mjs && node --check karaoke/mic-v6.mjs && node --test karaoke/presentation.test.mjs karaoke/assist-v5.test.mjs karaoke/frames-v6.test.mjs karaoke/guide-v7.test.mjs karaoke/pitch-class-v8.test.mjs karaoke/scoring-v9.test.mjs karaoke/guide-timing.test.mjs
       - run: node --test eval/*.test.mjs
       - run: node karaoke/browser.test.mjs
