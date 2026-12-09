@@ -48,6 +48,7 @@ try{
  for(const name of ['lyrics.json','chart.json','melody.mid'])assert.equal(await page.locator('a[download="'+name+'"]').count(),1);
  const lyric=await page.locator('a[download="lyrics.json"]').evaluate(async a=>await (await fetch(a.href)).json());
  const chart=await page.locator('a[download="chart.json"]').evaluate(async a=>await (await fetch(a.href)).json());
+ assert.equal(chart.reference.origin,'vocal-frames');assert.equal(chart.reference.hopMs,10);assert.ok(chart.reference.cents.some(Number.isFinite));assert.ok(Math.abs(chart.reference.cents.length-Math.ceil(chart.duration*100))<=1);
  assert.equal(lyric.timeUnit,'seconds');assert.deepEqual(lyric.lyrics,chart.lyrics);
  assert.ok(lyric.lyrics.length>0,'speech fixture yielded empty lyrics');
  assert.ok(lyric.lyrics.every(l=>l.text.trim()&&l.start>=0&&l.end>l.start&&l.end<=chart.duration+.002));
@@ -56,5 +57,6 @@ try{
  assert.ok(lyric.lyrics.some(l=>l.words.length>0),'expected word timestamps');
  assert.equal(await page.locator('#outputs audio').count(),1);
  assert.ok(lyric.lyrics.some(l=>/hello|world|test|karaoke|system/i.test(l.text)),JSON.stringify(lyric.lyrics));
+ await page.locator('#saveEdits').click();const edited=await page.locator('a[download="chart.json"]').evaluate(async a=>await (await fetch(a.href)).json());assert.deepEqual(edited.reference,chart.reference);
  console.log('Real browser speech recognition, nonempty timed lyrics, one audio output, versioned modules: PASS');
 }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}

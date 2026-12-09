@@ -13,7 +13,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --check separator/app-v4.mjs && node --check separator/worker-v4.mjs && node --check separator/transcribe-v4.mjs && node --test separator/core.test.mjs separator/metadata.test.mjs separator/analysis-v4.test.mjs
+      - run: node --check separator/app-v6.mjs && node --check separator/worker-v6.mjs && node --check separator/transcribe-v4.mjs && node --test separator/core.test.mjs separator/metadata.test.mjs separator/analysis-v4.test.mjs karaoke/frames-v6.test.mjs
   browser-inference:
     runs-on: ubuntu-24.04
     timeout-minutes: 20

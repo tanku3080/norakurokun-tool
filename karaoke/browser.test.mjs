@@ -33,8 +33,8 @@ try{
  await page.locator('#bundle').setInputFiles({name:'karaoke.nrk',mimeType:'application/octet-stream',buffer:Buffer.concat([prefix,head,chart,audio])});
  await page.waitForFunction(()=>!document.querySelector('#start').disabled,{},{timeout:15000});
  assert.equal(await page.locator('#songTitle').textContent(),'CI test');
- assert.match(await page.locator('#assistInfo').textContent(),/4本 → 2本/);
- await page.locator('#difficulty').selectOption('original');assert.match(await page.locator('#assistInfo').textContent(),/4本 → 4本/);
+ assert.match(await page.locator('#assistInfo').textContent(),/旧素材/);
+ await page.locator('#difficulty').selectOption('original');assert.match(await page.locator('#assistInfo').textContent(),/表示 4本/);
  await page.locator('#difficulty').selectOption('easy');
  await page.locator('#start').click();
  assert.equal(await page.locator('#difficulty').isDisabled(),true);
@@ -44,11 +44,12 @@ try{
  await page.waitForFunction(()=>document.querySelector('#audio').currentTime>4.5,{},{timeout:10000});
  assert.equal(await page.locator('#currentLyric').textContent(),'次の歌詞');
  const later=parseInt(await page.locator('#score').textContent(),10);assert.ok(later<early,'expected mismatching pitch: '+later);
+ assert.ok(parseInt(await page.locator('#pitchScore').textContent(),10)<90);assert.ok(parseInt(await page.locator('#coverageScore').textContent(),10)>70);
  assert.equal(await page.locator('#note').textContent(),'A4');
  const colors=await page.locator('#pitch').evaluate(c=>{const {data}=c.getContext('2d').getImageData(0,0,c.width,c.height);let red=false,yellow=false,cyan=false;for(let i=0;i<data.length;i+=4){if(data[i]===233&&data[i+1]===106&&data[i+2]===96)red=true;if(data[i]===246&&data[i+1]===217&&data[i+2]===78)yellow=true;if(data[i]===98&&data[i+1]===228&&data[i+2]===241)cyan=true;}return{red,yellow,cyan};});
  assert.ok(colors.red&&colors.yellow&&colors.cyan,JSON.stringify(colors));
  await page.locator('#stop').click();
  await page.waitForFunction(()=>document.querySelector('#stop').disabled,{},{timeout:5000});
  assert.equal(await page.locator('#audio').evaluate(a=>a.paused),true);
- console.log('Karaoke bundle, audio clock, lyric sync, microphone pitch, match/miss colors: PASS');
+ console.log('AudioWorklet frame capture, separate scores, legacy pack and colors: PASS');
 }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));await rm(root,{recursive:true,force:true});}

@@ -16,5 +16,5 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --no-package-lock playwright@1.51.1
       - run: npx playwright install --with-deps chromium
-      - run: node --check karaoke/app-v5.mjs && node --test karaoke/presentation.test.mjs karaoke/assist-v5.test.mjs
+      - run: node --check karaoke/app-v6.mjs && node --check karaoke/mic-v6.mjs && node --test karaoke/presentation.test.mjs karaoke/assist-v5.test.mjs karaoke/frames-v6.test.mjs
       - run: node karaoke/browser.test.mjs
