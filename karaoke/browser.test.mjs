@@ -35,7 +35,7 @@ try{
  assert.equal(await page.locator('#songTitle').textContent(),'CI test');
  assert.match(await page.locator('#assistInfo').textContent(),/旧素材.*表示 2本/);
  assert.equal(await page.locator('#scoring').isChecked(),false);assert.equal(await page.locator('#scorePanel').isVisible(),false);
- await page.locator('#start').click();await page.waitForFunction(()=>document.querySelector('#audio').currentTime>.5);assert.equal(await page.locator('#score').textContent(),'--%');await page.locator('#stop').click();await page.waitForFunction(()=>document.querySelector('#stop').disabled);await page.locator('#audio').evaluate(a=>a.currentTime=0);
+ await page.locator('#start').click();await page.waitForFunction(()=>document.querySelector('#audio').currentTime>.5);assert.equal(await page.locator('#score').textContent(),'--点');await page.locator('#stop').click();await page.waitForFunction(()=>document.querySelector('#stop').disabled);await page.locator('#audio').evaluate(a=>a.currentTime=0);
  await page.locator('#scoring').check();assert.equal(await page.locator('#scorePanel').isVisible(),true);
  await page.locator('#key').selectOption('3');await page.locator('#applyKey').click();await page.waitForFunction(()=>document.querySelector('#keyStatus').textContent.startsWith('適用キー'),{},{timeout:90000});
  const shifted=await page.locator('#audio').evaluate(async a=>{const ctx=new OfflineAudioContext(1,1,16000),b=await ctx.decodeAudioData(await (await fetch(a.src)).arrayBuffer());const v=b.getChannelData(0);let crossings=0;for(let i=16001;i<32000;i++)if(v[i-1]<0&&v[i]>=0)crossings++;return {duration:b.duration,hz:crossings};});assert.ok(Math.abs(shifted.duration-8)<.02);assert.ok(Math.abs(shifted.hz-523)<15,JSON.stringify(shifted));
