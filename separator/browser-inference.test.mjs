@@ -34,6 +34,8 @@ try{
  await page.locator('#language').selectOption('english');
  await page.locator('#model').selectOption('base');
  await page.locator('#media').setInputFiles({name:'test.wav',mimeType:'audio/wav',buffer:wav});
+ await page.getByText('既知の歌詞で照合する（任意・診断用）',{exact:true}).click();
+ await page.locator('#knownLyrics').fill('Hello world.\nThis is a test of the karaoke system.');
  await page.locator('#consent').check();
  await page.locator('#start').click();
  await page.waitForFunction(()=>{const s=document.querySelector('#status').textContent;return s.startsWith('変換完了')||s.includes('失敗')||s.includes('開始できません');},{},{timeout:12*60*1000});
@@ -49,6 +51,9 @@ try{
  const lyric=await page.locator('a[download="lyrics.json"]').evaluate(async a=>await (await fetch(a.href)).json());
  const chart=await page.locator('a[download="chart.json"]').evaluate(async a=>await (await fetch(a.href)).json());
  assert.equal(chart.reference.origin,'vocal-frames');assert.equal(chart.reference.hopMs,10);assert.ok(chart.reference.cents.some(Number.isFinite));assert.ok(Math.abs(chart.reference.cents.length-Math.ceil(chart.duration*100))<=1);
+ assert.equal(await page.locator('#alignmentPanel').isVisible(),true);
+ assert.equal(await page.locator('#alignmentRows p').count(),2);
+ assert.match(await page.locator('#alignmentStatus').textContent(),/文字一致 [1-9]\d*／/);
  assert.equal(lyric.timeUnit,'seconds');assert.deepEqual(lyric.lyrics,chart.lyrics);
  assert.ok(lyric.lyrics.length>0,'speech fixture yielded empty lyrics');
  assert.ok(lyric.lyrics.every(l=>l.text.trim()&&l.start>=0&&l.end>l.start&&l.end<=chart.duration+.002));
