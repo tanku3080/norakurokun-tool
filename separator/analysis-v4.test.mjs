@@ -3,3 +3,6 @@ test('intro silence, quiet vocal, sustained melody, octave noise and interlude',
 test('word timestamps retain intro offset, reject repeated artifacts, no overlaps',()=>{const w={start:12,voiceStart:12.2,voiceEnd:16,end:16};const l=wordsToLyrics([{text:' hello',timestamp:[.1,.6]},{text:' world',timestamp:[.7,1.4]},{text:'abcabcabcabcabc',timestamp:[1.5,2]},{text:'(音楽)',timestamp:[2,3]}],w,30);assert.equal(l.length,1);assert.equal(l[0].start,12.2);assert.equal(l[0].end,13.4);assert.equal(l[0].words.length,2);assert.equal(tidyLyrics([l[0],l[0]]).length,1);assert.equal(parseLrc('[00:13.50]テスト\n[00:17.00]次',30)[0].start,13.5);});
 
 test('note edits must be nonoverlapping and valid MIDI',()=>{assert.deepEqual(parseNoteRows('2,3,69\n4,5,72',8),[{start:2,end:3,midi:69},{start:4,end:5,midi:72}]);assert.throws(()=>parseNoteRows('2,4,69\n3,5,72',8));assert.throws(()=>parseNoteRows('2,3,128',8));});
+
+// Include L1 regression tests in the existing separator CI test entrypoint.
+import './lyrics-alignment-l1.test.mjs';
