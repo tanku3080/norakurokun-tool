@@ -138,7 +138,7 @@ $('chart').addEventListener('change',async e=>{
 });
 $('bundle').addEventListener('change',async e=>{
   const id=++loadId;await stop();if(id!==loadId)return;resetScore();
-  sourceChart=null;chart=null;ref=null;ranges=[];sections=[];if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=null;resetKey();
+  sourceChart=null;chart=null;ref=null;ranges=[];sections=[];$('guideOffset').value='0';$('guideEnd').value='';if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=null;resetKey();
   audio.removeAttribute('src');audio.load();$('media').value='';$('chart').value='';
   updateButtons();status('カラオケパック読み込み中');
   try{const pack=await readKaraokeBundle(e.target.files[0]);if(id!==loadId)return;
