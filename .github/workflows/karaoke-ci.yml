@@ -1,7 +1,7 @@
 name: Karaoke Browser CI
 on:
   push:
-    branches: [main, 'feat/karaoke-scoring-v9', 'feat/eval-harness', 'fix/karaoke-v9-feedback']
+    branches: [main, 'feat/karaoke-scoring-v9', 'feat/eval-harness', 'fix/karaoke-v9-feedback', 'fix/bundle-correction-reset']
     paths: ['karaoke/**','separator/**','eval/**','.github/workflows/karaoke-ci.yml']
 permissions:
   contents: read
